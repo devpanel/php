@@ -123,6 +123,12 @@ ENV PHP_UPLOAD_MAX_FILESIZE=64M
 ENV PHP_POST_MAX_SIZE=64M
 ENV PHP_CLEAR_ENV=false
 
+ENV APACHE_START_SERVERS=3
+ENV APACHE_MIN_SPARE=2
+ENV APACHE_MAX_SPARE=5
+ENV APACHE_MAX_WORKERS=12
+ENV APACHE_MAX_CONN_PER_CHILD=500
+
 ENV SERVER_NAME=default
 
 ENV CODES_PORT=8080
@@ -381,5 +387,11 @@ RUN composer update --working-dir=/drush/drush11 \
 RUN wget https://github.com/backdrop-contrib/backdrop-drush-extension/archive/refs/heads/1.x-1.x.zip \
     && unzip 1.x-1.x.zip -d /drush/drush${DRUSH_VERSION}/vendor/drush/drush/commands/backdrop \
     && /drush/drush${DRUSH_VERSION}/vendor/bin/drush cc drush
+
+# Override the default MPM prefork config (the base image sets MaxRequestWorkers=150, too high for the available RAM).
+# Limit the number of Apache processes to prevent the container from being OOMKilled.
+# Values come from the APACHE_* environment variables and can be changed in the Deployment without rebuilding.
+COPY templates/mpm_prefork.conf /etc/apache2/mods-available/mpm_prefork.conf
+RUN apache2ctl configtest
 
 CMD ["sudo", "-E", "/bin/bash", "/scripts/apache-start.sh"]
