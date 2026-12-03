@@ -5,7 +5,7 @@ GitHub Copilot reads `.github/copilot-instructions.md`, which defers to this fil
 
 ## Project Overview
 
-This repository contains Dockerfiles and supporting scripts for building DevPanel PHP Docker images. Three shared image variants are built for each supported PHP version (7.4, 8.0, 8.1, 8.2, 8.3):
+This repository contains Dockerfiles and supporting scripts for building DevPanel PHP Docker images. Three shared image variants are built for each supported PHP version (7.4, 8.0, 8.1, 8.2, 8.3, 8.4, 8.5, 8.6):
 
 - **base** – Full PHP + Apache environment with Code Server, Composer, WP-CLI, and Drush. This is the foundation for all other variants.
 - **secure** – Extends `base`, adds ModSecurity (WAF) with the OWASP Core Rule Set.
@@ -20,7 +20,7 @@ Images are published to Docker Hub as `devpanel/php:<version>-<variant>` (e.g. `
 ```
 base/                         # Shared base Dockerfile (PHP + Apache)
   Dockerfile
-  bin/                        # DevPanel CLI binary
+  bin/                        # DevPanel CLI binary; update-devpanel-cli.yml commits devpanel-$arch
   drush/                      # Drush version directories (drush7–drush11)
   scripts/                    # Apache startup scripts
   templates/                  # Apache/PHP config templates
@@ -31,7 +31,7 @@ advance/                      # Shared advance Dockerfile (extends secure)
   Dockerfile
   scripts/                    # Redis startup script
   supervisor/                 # Supervisor config
-<php-version>/                # Per-version override directories (e.g. 7.4, 8.0, 8.1, 8.2, 8.3)
+<php-version>/                # Per-version override directories (e.g. 7.4, 8.0, 8.1, 8.2, 8.3, 8.4, 8.5, 8.6)
   base/
     Dockerfile                # Version-specific PHP extension/package overrides only
   secure/                     # Only present where the version needs a secure-stage tweak (7.4, 8.0)
@@ -125,13 +125,15 @@ Baseline JSON files in `tests/baselines/` track pre-existing lint violations per
 
 #### Composite Actions
 - **`.github/actions/build-php-images`** — detects changed PHP versions and runs `docker buildx bake` using `docker-bake.hcl`. Called directly by the trigger workflows below.
-- **`.github/actions/preseed-downloads`** — resolves code-server and Copilot Chat versions, restores/downloads artifacts into `$RUNNER_TEMP/build-downloads/pre-downloaded/`, and exposes `DOWNLOADS_DIR` + SHA256 outputs for Docker builds.
+- **`.github/actions/preseed-downloads`** — resolves code-server versions, restores/downloads artifacts into `$RUNNER_TEMP/build-downloads/pre-downloaded/`, and exposes `DOWNLOADS_DIR` + SHA256 outputs for Docker builds.
 
 #### Workflows
 - **`docker-build.yml`** — triggered on pushes to `main` or `develop` and by manual `workflow_dispatch`; detects changed versions, builds images per-platform in parallel, and merges platform-specific digests into multi-arch manifests.
+- **`update-devpanel-cli.yml`** — manual `workflow_dispatch` on branches. Resolves the GitLab `devpanel-vn/cli` default branch HEAD through authenticated Git access and builds one `base/bin/devpanel-$arch` binary per platform from its `platforms` input, the `PLATFORMS` repository variable, or `linux/amd64,linux/arm64`, from `cmd/devpanel-client` (the original binary's embedded package path; confirm against GitLab source). `linux/amd64` uses `ubuntu-26.04` and `linux/arm64` uses `ubuntu-26.04-arm`. Platforms without a matching runner are cross-compiled on `ubuntu-26.04` and checked with QEMU. Variants of one architecture share one `base/bin/devpanel-$arch` binary; 32-bit ARM is built with `GOARM=5`. Each architecture has its own revision cache key, so a cached architecture is skipped and the others still build. Delete one platform's cache entry to rebuild that binary for the same commit. The Go version comes from upstream `go.mod`. The commit job pushes directly to the selected branch; if branch protection rejects the push, it pushes a deterministic update branch named from the SHA-256 hash of the full target branch name and the upstream revision, then opens or updates a pull request against the selected branch. A later subset for the same revision keeps binaries already on that update branch. If the target branch already has a newer binary for one of those architectures, the update stays on its previous base and the rebase merge fails. It discovers the PR's `pull_request` Test run by branch, exact head SHA, and PR number, and uses `GHCR_TOKEN` only to approve that run if its conclusion is `action_required`; it never dispatches a separate branch test. When repository auto-merge is enabled, it requests rebase auto-merge after approval and exits without waiting for Test to finish; GitHub waits for required checks and reviews. Otherwise it watches that same PR Test run before attempting a rebase merge. Both merge paths use a matching-head-SHA guard without bypassing branch requirements. All pushes and PR operations use the workflow token. The updater saves the branch-specific revision cache for direct updates, unchanged binaries, and merges it confirms immediately, including synchronous auto-merges. `cache-devpanel-cli.yml` handles deferred merged PR events separately. A new updater run cancels one already in progress. Upstream Git authentication is scoped to GitLab requests, not global configuration.
+- **`cache-devpanel-cli.yml`** — handles merged `pull_request_target: closed` events for same-repository CLI update PRs authored by `github-actions[bot]`. It reads the full upstream SHA from the PR head commit subject and the platform cache keys from the commit body, validates the deterministic branch against the destination branch and revision, and saves one destination-branch cache key per platform. It never checks out or executes PR code. Closed-but-unmerged and unrelated PRs do not populate the cache.
 - **`test.yml`** — runs YAML, shell, and Dockerfile linting plus build/run tests on pushes and pull requests.
 - Production images are tagged without suffix (e.g. `devpanel/php:8.3-base`); `develop` branch builds use the `-rc` suffix.
-- Required repository secrets: `DOCKERHUB_USERNAME`, `DOCKERHUB_TOKEN`. Optional: `GHCR_TOKEN` (falls back to `GITHUB_TOKEN` for GHCR pushes).
+- Required repository secrets: `DOCKERHUB_USERNAME`, `DOCKERHUB_TOKEN`. Optional for GHCR pushes: `GHCR_TOKEN` (falls back to `GITHUB_TOKEN`). `update-devpanel-cli.yml` requires `GITLAB_TOKEN` with `read_repository` access and uses GitLab's `oauth2` username for Git requests. Its protected-branch fallback also requires `GHCR_TOKEN` (PAT with `repo` scope) solely to approve the PR's Test run; `GHCR_USER` is not needed for this API call. The repository's Actions workflow permissions must allow GitHub Actions to create pull requests. Enable **Allow rebase merging** and **Allow auto-merge** under repository Settings > General > Pull Requests so updates can merge once all requirements are met.
 
 ## Environment Variables (base images)
 
