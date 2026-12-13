@@ -71,14 +71,44 @@ if [[ "$CODES_ENABLE" == "yes" ]]; then
     done
   fi
 
+  # Build code-server's options.
+  _codes_args=(--port "$CODES_PORT" --host 0.0.0.0 --user-data-dir="$CODES_USER_DATA_DIR")
+  [[ "$CODES_AUTH" == "yes" ]] || _codes_args+=(--auth none)
+
+  # The editor's name, shown in the browser tab, on the login page and in window titles.
+  [ -n "${CODES_APP_NAME:-}" ] && _codes_args+=(--app-name "$CODES_APP_NAME")
+
+  # Workspace Trust only adds a "Restricted Mode" prompt here: anyone who can open the
+  # editor already has a terminal as the app user. Set CODES_WORKSPACE_TRUST=yes to keep it.
+  [[ "${CODES_WORKSPACE_TRUST:-no}" == "yes" ]] || _codes_args+=(--disable-workspace-trust)
+
+  # Don't replace VS Code's Getting Started page with an advertisement for Coder.
+  _codes_args+=(--disable-getting-started-override)
+
+  # Login page instructions. Older code-server versions (before 4.102.0) can't change
+  # this text and stop on an unknown option, so only pass it to versions that support it.
+  _codes_version="$(code-server --version 2>/dev/null | awk 'NR == 1 { print $1 }')"
+  _codes_at_least() { [ "$(printf '%s\n%s\n' "$1" "$_codes_version" | sort -V | head -n 1)" = "$1" ]; }
+  if [ -n "${CODES_LOGIN_TEXT:-}" ] && [ -n "$_codes_version" ] && _codes_at_least 4.102.0; then
+    _codes_i18n=/etc/code-server-i18n.json
+    # PHP writes the JSON so that any quotes in the text are escaped. The $ signs are PHP's.
+    # shellcheck disable=SC2016
+    CODES_LOGIN_TEXT="$CODES_LOGIN_TEXT" php -r '
+      $text = getenv("CODES_LOGIN_TEXT");
+      echo json_encode([
+        "LOGIN_PASSWORD" => $text,
+        "LOGIN_USING_ENV_PASSWORD" => $text,
+        "LOGIN_USING_HASHED_PASSWORD" => $text,
+      ], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE), "\n";
+    ' > "$_codes_i18n"
+    chmod 644 "$_codes_i18n"
+    _codes_args+=(--i18n "$_codes_i18n")
+  fi
+
   # Start the primary process and put it in the background.
   apache2-foreground &
   # Start the helper process.
-  if [[ "$CODES_AUTH" == "yes" ]]; then
-    sudo -u "${SUDO_USER:-$USER}" -E -- code-server --port "$CODES_PORT" --host 0.0.0.0 "$CODES_WORKING_DIR" --user-data-dir="$CODES_USER_DATA_DIR"
-  else
-    sudo -u "${SUDO_USER:-$USER}" -E -- code-server --auth none --port "$CODES_PORT" --host 0.0.0.0 "$CODES_WORKING_DIR" --user-data-dir="$CODES_USER_DATA_DIR"
-  fi
+  sudo -u "${SUDO_USER:-$USER}" -E -- code-server "${_codes_args[@]}" "$CODES_WORKING_DIR"
   # Now bring it to the foreground.
   fg %1
 else

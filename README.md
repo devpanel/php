@@ -72,7 +72,13 @@ for the browser-based editor.
 | `GIT_BRANCH` | `master` | Default Git branch |
 | `CODES_PORT` | `8080` | code-server listen port |
 | `CODES_ENABLE` | `yes` | Set to `no` to disable code-server |
-| `CODES_AUTH` | _(unset)_ | Set to `yes` to require a password |
+| `CODES_AUTH` | _(unset)_ | Set to `yes` to require a password (code-server reads it from `PASSWORD`) |
+| `CODES_WORKING_DIR` | `$APP_ROOT` | Folder the editor opens |
+| `CODES_USER_DATA_DIR` | `$APP_ROOT/.vscode` | code-server's settings and extensions |
+| `CODES_APP_NAME` | `DevPanel Editor` | Editor name in the browser tab, on the login page and in window titles |
+| `CODES_LOGIN_TEXT` | _Copy the editor password from your app's page in the DevPanel dashboard and paste it here._ | Login page instructions. Needs code-server 4.102.0 or later; older versions keep their default text |
+| `CODES_WORKSPACE_TRUST` | `no` | Set to `yes` to keep VS Code's Workspace Trust prompt (Restricted Mode) |
+| `DP_VSCODE_EXTENSIONS` | _(unset)_ | Comma-separated extensions (optionally `id@version`) installed from Open VSX at start |
 
 ---
 
