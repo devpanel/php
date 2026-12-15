@@ -135,10 +135,10 @@ ENV CODES_PORT=8080
 ENV CODES_WORKING_DIR=$APP_ROOT
 ENV CODES_USER_DATA_DIR=$APP_ROOT/.vscode
 ENV CODES_ENABLE=yes
-# Editor name, login text and Workspace Trust (see "Environment variables" in README.md).
+# Editor name, login text, Restricted Mode and Chat panel (see "Environment variables" in README.md).
 ENV CODES_APP_NAME="DevPanel Editor"
 ENV CODES_LOGIN_TEXT="Copy the editor password from your app's page in the DevPanel dashboard and paste it here."
-ENV CODES_WORKSPACE_TRUST=no
+ENV CODES_RESTRICTED_MODE=no
 ENV CODES_SECONDARY_SIDE_BAR=hidden
 
 # Install runtime packages common to all PHP versions.

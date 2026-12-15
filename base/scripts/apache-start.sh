@@ -71,16 +71,20 @@ if [[ "$CODES_ENABLE" == "yes" ]]; then
     done
   fi
 
-  # Build code-server's options.
+  # Build code-server's options. The image is configured with CODES_* environment variables;
+  # this turns them into command-line options for code-server. code-server reads only some of
+  # these settings from environment variables of its own (CODE_SERVER_APP_NAME only from 4.150),
+  # and older versions ignore ones they don't know, so options are passed the same way on every
+  # code-server version the images ship. Options a version doesn't support are left out.
   _codes_args=(--port "$CODES_PORT" --host 0.0.0.0 --user-data-dir="$CODES_USER_DATA_DIR")
   [[ "$CODES_AUTH" == "yes" ]] || _codes_args+=(--auth none)
 
   # The editor's name, shown in the browser tab, on the login page and in window titles.
   [ -n "${CODES_APP_NAME:-}" ] && _codes_args+=(--app-name "$CODES_APP_NAME")
 
-  # Workspace Trust only adds a "Restricted Mode" prompt here: anyone who can open the
-  # editor already has a terminal as the app user. Set CODES_WORKSPACE_TRUST=yes to keep it.
-  [[ "${CODES_WORKSPACE_TRUST:-no}" == "yes" ]] || _codes_args+=(--disable-workspace-trust)
+  # Restricted Mode (VS Code's Workspace Trust) protects nothing here: anyone who can open
+  # the editor already has a terminal as the app user. Set CODES_RESTRICTED_MODE=yes to keep it.
+  [[ "${CODES_RESTRICTED_MODE:-no}" == "yes" ]] || _codes_args+=(--disable-workspace-trust)
 
   # Don't replace VS Code's Getting Started page with an advertisement for Coder.
   _codes_args+=(--disable-getting-started-override)
