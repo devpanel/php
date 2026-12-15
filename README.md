@@ -81,10 +81,19 @@ for the browser-based editor.
 | `CODES_SECONDARY_SIDE_BAR` | `hidden` | Whether the side panel on the right (Chat) starts open: `hidden` or `visible`. Empty leaves VS Code's default. Ignored by code-server versions whose VS Code doesn't have the setting |
 | `CODES_TERMINAL_DIR` | _(unset)_ | Folder new terminals start in. Use it with `CODES_WORKING_DIR` to show one folder in the editor while commands such as `composer` and `drush` run from the app root |
 | `DP_VSCODE_EXTENSIONS` | _(unset)_ | Comma-separated extensions (optionally `id@version`) installed from Open VSX at start |
+| `CODES_CLINE_SETUP` | `yes` | When `DP_AI_VIRTUAL_KEY` is set, sets up Cline to use it (see below). `no` leaves Cline alone |
+| `CODES_AI_BASE_URL` | `https://ai.drupalforge.org` | LiteLLM server that `DP_AI_VIRTUAL_KEY` belongs to |
+| `CODES_AI_MODEL` | `openai/gpt-4o-mini` | Model Cline uses with that key |
 
 `CODES_SECONDARY_SIDE_BAR` and `CODES_TERMINAL_DIR` are written to code-server's Machine settings
 (`$CODES_USER_DATA_DIR/Machine/settings.json`) at every start, so people's own settings still override them.
 Other Machine settings in that file are kept.
+
+When the platform gives an app an AI key (`DP_AI_VIRTUAL_KEY`, a LiteLLM key), the editor sets up the Cline
+extension to use it: `LITELLM_API_KEY` is set from it, so the key isn't written to a file, and Cline's own settings
+(`~/.cline/data/globalState.json`) get the LiteLLM provider, server and model, and require approval before Cline edits
+files. Only settings that aren't set yet are filled in, so a provider or approvals that people chose are kept. Checked
+with Cline 4.1.28; these are Cline's internal settings, so check them when Cline changes.
 
 ---
 
