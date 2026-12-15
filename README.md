@@ -78,7 +78,13 @@ for the browser-based editor.
 | `CODES_APP_NAME` | `DevPanel Editor` | Editor name in the browser tab, on the login page and in window titles |
 | `CODES_LOGIN_TEXT` | _Copy the editor password from your app's page in the DevPanel dashboard and paste it here._ | Login page instructions. Needs code-server 4.102.0 or later; older versions keep their default text |
 | `CODES_WORKSPACE_TRUST` | `no` | Set to `yes` to keep VS Code's Workspace Trust prompt (Restricted Mode) |
+| `CODES_SECONDARY_SIDE_BAR` | `hidden` | Whether the side panel on the right (Chat) starts open: `hidden` or `visible`. Empty leaves VS Code's default. Ignored by code-server versions whose VS Code doesn't have the setting |
+| `CODES_TERMINAL_DIR` | _(unset)_ | Folder new terminals start in. Use it with `CODES_WORKING_DIR` to show one folder in the editor while commands such as `composer` and `drush` run from the app root |
 | `DP_VSCODE_EXTENSIONS` | _(unset)_ | Comma-separated extensions (optionally `id@version`) installed from Open VSX at start |
+
+`CODES_SECONDARY_SIDE_BAR` and `CODES_TERMINAL_DIR` are written to code-server's Machine settings
+(`$CODES_USER_DATA_DIR/Machine/settings.json`) at every start, so people's own settings still override them.
+Other Machine settings in that file are kept.
 
 ---
 

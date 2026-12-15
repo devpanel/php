@@ -105,6 +105,38 @@ if [[ "$CODES_ENABLE" == "yes" ]]; then
     _codes_args+=(--i18n "$_codes_i18n")
   fi
 
+  # Editor defaults, written to code-server's Machine settings. People's own settings
+  # override them. A setting whose variable is empty is removed, so VS Code's default applies.
+  # - CODES_SECONDARY_SIDE_BAR: whether the side panel on the right (Chat) starts open.
+  # - CODES_TERMINAL_DIR: the folder new terminals start in, when it isn't the editor's folder.
+  _codes_machine_settings="$CODES_USER_DATA_DIR/Machine/settings.json"
+  # PHP edits the JSON so that existing settings are kept. The $ signs are PHP's.
+  # shellcheck disable=SC2016
+  sudo -u "${SUDO_USER:-$USER}" -E -- php -r '
+    $file = $argv[1];
+    $settings = [];
+    if (is_file($file)) {
+      $settings = json_decode(file_get_contents($file), true);
+      if (!is_array($settings)) {
+        fwrite(STDERR, "code-server: $file is not plain JSON; editor defaults not applied.\n");
+        exit(0);
+      }
+    }
+    $managed = [
+      "workbench.secondarySideBar.defaultVisibility" => getenv("CODES_SECONDARY_SIDE_BAR"),
+      "terminal.integrated.cwd" => getenv("CODES_TERMINAL_DIR"),
+    ];
+    foreach ($managed as $key => $value) {
+      if ($value === false || $value === "") {
+        unset($settings[$key]);
+      } else {
+        $settings[$key] = $value;
+      }
+    }
+    @mkdir(dirname($file), 0755, true);
+    file_put_contents($file, json_encode((object) $settings, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) . "\n");
+  ' "$_codes_machine_settings"
+
   # Start the primary process and put it in the background.
   apache2-foreground &
   # Start the helper process.

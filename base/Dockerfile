@@ -139,6 +139,7 @@ ENV CODES_ENABLE=yes
 ENV CODES_APP_NAME="DevPanel Editor"
 ENV CODES_LOGIN_TEXT="Copy the editor password from your app's page in the DevPanel dashboard and paste it here."
 ENV CODES_WORKSPACE_TRUST=no
+ENV CODES_SECONDARY_SIDE_BAR=hidden
 
 # Install runtime packages common to all PHP versions.
 # NOTE: libavif-dev (8.1+), libpcre2-dev (8.0+), libpcre3/libpcre3-dev (7.4),

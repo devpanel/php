@@ -145,6 +145,13 @@ Baseline JSON files in `tests/baselines/` track pre-existing lint violations per
 | `PHP_UPLOAD_MAX_FILESIZE` | `64M` | Upload file size limit |
 | `CODES_PORT` | `8080` | Code Server port |
 | `CODES_ENABLE` | `yes` | Enable/disable Code Server |
+| `CODES_APP_NAME` | `DevPanel Editor` | Editor name in the browser tab, login page and window titles |
+| `CODES_LOGIN_TEXT` | _(see README)_ | Login page instructions (code-server 4.102.0+) |
+| `CODES_WORKSPACE_TRUST` | `no` | `yes` keeps Restricted Mode |
+| `CODES_SECONDARY_SIDE_BAR` | `hidden` | Whether the right-hand side panel (Chat) starts open |
+| `CODES_TERMINAL_DIR` | _(unset)_ | Folder new terminals start in |
+
+The full list of code-server variables is in `README.md`.
 
 ## Pull Request Guidelines
 
