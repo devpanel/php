@@ -86,9 +86,9 @@ for the browser-based editor.
 | `CODES_AI_MODEL` | `openai/gpt-5.6-luna` | Model Cline uses with that key |
 | `CODES_AI_REASONING_EFFORT` | `none` | Reasoning effort Cline asks that model for. Empty leaves the model's default |
 
-`CODES_SECONDARY_SIDE_BAR` and `CODES_TERMINAL_DIR` are written to code-server's Machine settings
-(`$CODES_USER_DATA_DIR/Machine/settings.json`) at every start, so people's own settings still override them.
-Other Machine settings in that file are kept.
+`CODES_SECONDARY_SIDE_BAR` and `CODES_TERMINAL_DIR` are added to people's own editor settings
+(`$CODES_USER_DATA_DIR/User/settings.json`) only where those settings aren't set yet, so a choice made in the editor
+is kept. Other settings in that file are kept as they are.
 
 When the platform gives an app an AI key (`DP_AI_VIRTUAL_KEY`, a LiteLLM key), the editor sets up the Cline
 extension to use it: `LITELLM_API_KEY` is set from it, so the key isn't written to a file, and Cline's own settings

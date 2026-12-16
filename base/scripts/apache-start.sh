@@ -109,41 +109,46 @@ if [[ "$CODES_ENABLE" == "yes" ]]; then
     _codes_args+=(--i18n "$_codes_i18n")
   fi
 
-  # Editor defaults, written to code-server's Machine settings. People's own settings
-  # override them. A setting whose variable is empty is removed, so VS Code's default applies.
+  # Editor defaults, added to people's own settings (code-server's User settings) only where
+  # they haven't set them, so a choice made in the editor is kept. (Machine settings would
+  # override people's settings, not give them defaults.) An empty variable adds nothing.
   # - CODES_SECONDARY_SIDE_BAR: whether the side panel on the right (Chat) starts open.
   # - CODES_TERMINAL_DIR: the folder new terminals start in, when it isn't the editor's folder.
-  _codes_machine_settings="$CODES_USER_DATA_DIR/Machine/settings.json"
-  # PHP edits the JSON so that existing settings are kept. The $ signs are PHP's.
+  _codes_user_settings="$CODES_USER_DATA_DIR/User/settings.json"
+  # PHP edits the JSON so that existing settings, nested ones included, are kept as they are.
+  # The $ signs are PHP's.
   # shellcheck disable=SC2016
   sudo -u "${SUDO_USER:-$USER}" -E -- php -r '
     $file = $argv[1];
-    $settings = [];
+    $settings = new stdClass();
     if (is_file($file)) {
-      $settings = json_decode(file_get_contents($file), true);
-      if (!is_array($settings)) {
-        fwrite(STDERR, "code-server: $file is not plain JSON; editor defaults not applied.\n");
+      $settings = json_decode(file_get_contents($file));
+      if (!$settings instanceof stdClass) {
+        fwrite(STDERR, "code-server: $file is not a plain JSON object; editor defaults not added.\n");
         exit(0);
       }
     }
-    $managed = [
+    $defaults = [
       "workbench.secondarySideBar.defaultVisibility" => getenv("CODES_SECONDARY_SIDE_BAR"),
       "terminal.integrated.cwd" => getenv("CODES_TERMINAL_DIR"),
     ];
-    foreach ($managed as $key => $value) {
-      if ($value === false || $value === "") {
-        unset($settings[$key]);
-      } else {
-        $settings[$key] = $value;
+    $changed = false;
+    foreach ($defaults as $key => $value) {
+      if ($value !== false && $value !== "" && !property_exists($settings, $key)) {
+        $settings->{$key} = $value;
+        $changed = true;
       }
     }
-    @mkdir(dirname($file), 0755, true);
-    file_put_contents($file, json_encode((object) $settings, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) . "\n");
-  ' "$_codes_machine_settings"
+    if ($changed) {
+      @mkdir(dirname($file), 0755, true);
+      file_put_contents($file, json_encode($settings, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) . "\n");
+    }
+  ' "$_codes_user_settings"
 
   # Set up Cline to use the app's AI key, when the platform gives it one (DP_AI_VIRTUAL_KEY,
   # a LiteLLM key). Cline's LiteLLM provider reads LITELLM_API_KEY when no key is saved, so the
-  # key isn't written to a file. Cline's own settings (~/.cline/data/globalState.json) are only
+  # key isn't written to a file. Cline's own settings (globalState.json in its data folder, found
+  # as Cline finds it: CLINE_DATA_DIR, else $CLINE_DIR/data, else ~/.cline/data) are only
   # filled in when no provider is set yet, so a provider people chose is kept. Approvals are
   # left to Cline's own default, which lets it read and edit files without asking. Set
   # CODES_CLINE_SETUP=no to leave Cline alone.
@@ -152,20 +157,25 @@ if [[ "$CODES_ENABLE" == "yes" ]]; then
     # PHP edits the JSON so that existing settings are kept. The $ signs are PHP's.
     # shellcheck disable=SC2016
     sudo -u "${SUDO_USER:-$USER}" -E -- php -r '
-      $file = getenv("HOME") . "/.cline/data/globalState.json";
-      $state = [];
+      $dir = trim((string) getenv("CLINE_DATA_DIR"));
+      if ($dir === "") {
+        $dir = trim((string) getenv("CLINE_DIR"));
+        $dir = ($dir === "" ? getenv("HOME") . "/.cline" : $dir) . "/data";
+      }
+      $file = "$dir/globalState.json";
+      $state = new stdClass();
       if (is_file($file)) {
-        $state = json_decode(file_get_contents($file), true);
-        if (!is_array($state)) {
-          fwrite(STDERR, "code-server: $file is not plain JSON; Cline not set up.\n");
+        $state = json_decode(file_get_contents($file));
+        if (!$state instanceof stdClass) {
+          fwrite(STDERR, "code-server: $file is not a plain JSON object; Cline not set up.\n");
           exit(0);
         }
       }
-      if (!empty($state["actModeApiProvider"]) || !empty($state["planModeApiProvider"])) {
+      if (!empty($state->actModeApiProvider) || !empty($state->planModeApiProvider)) {
         exit(0);
       }
       $model = getenv("CODES_AI_MODEL") ?: "openai/gpt-5.6-luna";
-      $state += [
+      $new = [
         "actModeApiProvider" => "litellm",
         "planModeApiProvider" => "litellm",
         "liteLlmBaseUrl" => getenv("CODES_AI_BASE_URL") ?: "https://ai.drupalforge.org",
@@ -177,7 +187,12 @@ if [[ "$CODES_ENABLE" == "yes" ]]; then
       $effort = getenv("CODES_AI_REASONING_EFFORT");
       $effort = $effort === false ? "none" : $effort;
       if ($effort !== "") {
-        $state += ["actModeReasoningEffort" => $effort, "planModeReasoningEffort" => $effort];
+        $new += ["actModeReasoningEffort" => $effort, "planModeReasoningEffort" => $effort];
+      }
+      foreach ($new as $key => $value) {
+        if (!property_exists($state, $key)) {
+          $state->{$key} = $value;
+        }
       }
       @mkdir(dirname($file), 0700, true);
       file_put_contents($file, json_encode($state, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) . "\n");
