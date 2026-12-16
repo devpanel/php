@@ -10,7 +10,7 @@ Use this file to track work that needs to be done. Lint scripts automatically ap
 - [x] Pass `--disable-workspace-trust` unless `CODES_RESTRICTED_MODE=yes`, and `--disable-getting-started-override`.
 - [x] Close the right-hand side panel (Chat) by default with `CODES_SECONDARY_SIDE_BAR`, written to Machine settings without losing other settings.
 - [x] Add `CODES_TERMINAL_DIR`, so an app such as DrupalPod can open the editor on its project folder while terminals start in the app root.
-- [x] When `DP_AI_VIRTUAL_KEY` is set, set up Cline to use it through LiteLLM, without overriding a provider people chose; approvals stay at Cline's default (`CODES_CLINE_SETUP`, `CODES_AI_BASE_URL`, `CODES_AI_MODEL`).
+- [x] When `DP_AI_VIRTUAL_KEY` is set, set up Cline to use it through LiteLLM, without overriding a provider people chose; approvals stay at Cline's default (`CODES_CLINE_SETUP`, `CODES_AI_BASE_URL`, `CODES_AI_MODEL`, `CODES_AI_REASONING_EFFORT`).
 - [x] Document the variables in `README.md` and `AGENTS.md`.
 - [x] Shell lint matches the baseline.
 - [x] Run the new start-up code against code-server 4.150.0 and 4.99.4: name and text appear on 4.150.0; 4.99.4 shows the name, keeps its default text and still starts; no Restricted Mode or Coder advertisement on either. On 4.150.0 the Chat panel starts closed and a new terminal starts in `CODES_TERMINAL_DIR`; Machine settings that aren't plain JSON are left alone.

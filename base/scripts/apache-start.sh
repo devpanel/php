@@ -164,7 +164,7 @@ if [[ "$CODES_ENABLE" == "yes" ]]; then
       if (!empty($state["actModeApiProvider"]) || !empty($state["planModeApiProvider"])) {
         exit(0);
       }
-      $model = getenv("CODES_AI_MODEL") ?: "openai/gpt-4o-mini";
+      $model = getenv("CODES_AI_MODEL") ?: "openai/gpt-5.6-luna";
       $state += [
         "actModeApiProvider" => "litellm",
         "planModeApiProvider" => "litellm",
@@ -173,6 +173,12 @@ if [[ "$CODES_ENABLE" == "yes" ]]; then
         "planModeLiteLlmModelId" => $model,
         "welcomeViewCompleted" => true,
       ];
+      // Unset means "none"; empty leaves the default of the model.
+      $effort = getenv("CODES_AI_REASONING_EFFORT");
+      $effort = $effort === false ? "none" : $effort;
+      if ($effort !== "") {
+        $state += ["actModeReasoningEffort" => $effort, "planModeReasoningEffort" => $effort];
+      }
       @mkdir(dirname($file), 0700, true);
       file_put_contents($file, json_encode($state, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) . "\n");
     '

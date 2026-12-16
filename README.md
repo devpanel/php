@@ -83,7 +83,8 @@ for the browser-based editor.
 | `DP_VSCODE_EXTENSIONS` | _(unset)_ | Comma-separated extensions (optionally `id@version`) installed from Open VSX at start |
 | `CODES_CLINE_SETUP` | `yes` | When `DP_AI_VIRTUAL_KEY` is set, sets up Cline to use it (see below). `no` leaves Cline alone |
 | `CODES_AI_BASE_URL` | `https://ai.drupalforge.org` | LiteLLM server that `DP_AI_VIRTUAL_KEY` belongs to |
-| `CODES_AI_MODEL` | `openai/gpt-4o-mini` | Model Cline uses with that key |
+| `CODES_AI_MODEL` | `openai/gpt-5.6-luna` | Model Cline uses with that key |
+| `CODES_AI_REASONING_EFFORT` | `none` | Reasoning effort Cline asks that model for. Empty leaves the model's default |
 
 `CODES_SECONDARY_SIDE_BAR` and `CODES_TERMINAL_DIR` are written to code-server's Machine settings
 (`$CODES_USER_DATA_DIR/Machine/settings.json`) at every start, so people's own settings still override them.
@@ -91,7 +92,7 @@ Other Machine settings in that file are kept.
 
 When the platform gives an app an AI key (`DP_AI_VIRTUAL_KEY`, a LiteLLM key), the editor sets up the Cline
 extension to use it: `LITELLM_API_KEY` is set from it, so the key isn't written to a file, and Cline's own settings
-(`~/.cline/data/globalState.json`) get the LiteLLM provider, server and model. They're filled in only when no provider
+(`~/.cline/data/globalState.json`) get the LiteLLM provider, server, model and reasoning effort. They're filled in only when no provider
 is set yet, so a provider that people chose is kept. Approvals are left to Cline's own default: it reads and edits files
 without asking, and asks before running commands. Checked
 with Cline 4.1.28; these are Cline's internal settings, so check them when Cline changes.
