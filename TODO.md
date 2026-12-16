@@ -10,7 +10,7 @@ Use this file to track work that needs to be done. Lint scripts automatically ap
 - [x] Pass `--disable-workspace-trust` unless `CODES_RESTRICTED_MODE=yes`, and `--disable-getting-started-override`.
 - [x] Close the right-hand side panel (Chat) by default with `CODES_SECONDARY_SIDE_BAR`, written to Machine settings without losing other settings.
 - [x] Add `CODES_TERMINAL_DIR`, so an app such as DrupalPod can open the editor on its project folder while terminals start in the app root.
-- [x] When `DP_AI_VIRTUAL_KEY` is set, set up Cline to use it through LiteLLM, with edits needing approval, without overriding settings people chose (`CODES_CLINE_SETUP`, `CODES_AI_BASE_URL`, `CODES_AI_MODEL`).
+- [x] When `DP_AI_VIRTUAL_KEY` is set, set up Cline to use it through LiteLLM, without overriding a provider people chose; approvals stay at Cline's default (`CODES_CLINE_SETUP`, `CODES_AI_BASE_URL`, `CODES_AI_MODEL`).
 - [x] Document the variables in `README.md` and `AGENTS.md`.
 - [x] Shell lint matches the baseline.
 - [x] Run the new start-up code against code-server 4.150.0 and 4.99.4: name and text appear on 4.150.0; 4.99.4 shows the name, keeps its default text and still starts; no Restricted Mode or Coder advertisement on either. On 4.150.0 the Chat panel starts closed and a new terminal starts in `CODES_TERMINAL_DIR`; Machine settings that aren't plain JSON are left alone.
@@ -20,7 +20,7 @@ Use this file to track work that needs to be done. Lint scripts automatically ap
 - The login page and browser tab show the editor's name and the instructions set by the platform, on every image whose code-server supports them, and no image fails to start because of the new options.
 - The editor opens without Restricted Mode, without Coder's advertisement and with the Chat panel closed.
 - With `CODES_TERMINAL_DIR` set, new terminals start in that folder.
-- With `DP_AI_VIRTUAL_KEY` set, Cline starts ready to use it and asks before editing files.
+- With `DP_AI_VIRTUAL_KEY` set, Cline starts ready to use it.
 - Lint matches the baseline and CI passes.
 
 # Task: Add PHP 8.6 image support

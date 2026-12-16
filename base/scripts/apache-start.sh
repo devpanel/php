@@ -144,9 +144,9 @@ if [[ "$CODES_ENABLE" == "yes" ]]; then
   # Set up Cline to use the app's AI key, when the platform gives it one (DP_AI_VIRTUAL_KEY,
   # a LiteLLM key). Cline's LiteLLM provider reads LITELLM_API_KEY when no key is saved, so the
   # key isn't written to a file. Cline's own settings (~/.cline/data/globalState.json) are only
-  # filled in where nothing is set yet, so a provider or approvals people chose are kept.
-  # Edits need approval: Cline's own default lets it change files, which are the live site's,
-  # without asking. Set CODES_CLINE_SETUP=no to leave Cline alone.
+  # filled in when no provider is set yet, so a provider people chose is kept. Approvals are
+  # left to Cline's own default, which lets it read and edit files without asking. Set
+  # CODES_CLINE_SETUP=no to leave Cline alone.
   if [ -n "${DP_AI_VIRTUAL_KEY:-}" ] && [[ "${CODES_CLINE_SETUP:-yes}" != "no" ]]; then
     export LITELLM_API_KEY="${LITELLM_API_KEY:-$DP_AI_VIRTUAL_KEY}"
     # PHP edits the JSON so that existing settings are kept. The $ signs are PHP's.
@@ -161,35 +161,17 @@ if [[ "$CODES_ENABLE" == "yes" ]]; then
           exit(0);
         }
       }
-      if (empty($state["actModeApiProvider"]) && empty($state["planModeApiProvider"])) {
-        $model = getenv("CODES_AI_MODEL") ?: "openai/gpt-4o-mini";
-        $state += [
-          "actModeApiProvider" => "litellm",
-          "planModeApiProvider" => "litellm",
-          "liteLlmBaseUrl" => getenv("CODES_AI_BASE_URL") ?: "https://ai.drupalforge.org",
-          "actModeLiteLlmModelId" => $model,
-          "planModeLiteLlmModelId" => $model,
-          "welcomeViewCompleted" => true,
-        ];
+      if (!empty($state["actModeApiProvider"]) || !empty($state["planModeApiProvider"])) {
+        exit(0);
       }
+      $model = getenv("CODES_AI_MODEL") ?: "openai/gpt-4o-mini";
       $state += [
-        "autoApprovalSettings" => [
-          "version" => 2,
-          "enabled" => true,
-          "favorites" => [],
-          "maxRequests" => 20,
-          "actions" => [
-            "readFiles" => true,
-            "readFilesExternally" => false,
-            "editFiles" => false,
-            "editFilesExternally" => false,
-            "executeSafeCommands" => false,
-            "executeAllCommands" => false,
-            "useBrowser" => false,
-            "useMcp" => false,
-          ],
-          "enableNotifications" => false,
-        ],
+        "actModeApiProvider" => "litellm",
+        "planModeApiProvider" => "litellm",
+        "liteLlmBaseUrl" => getenv("CODES_AI_BASE_URL") ?: "https://ai.drupalforge.org",
+        "actModeLiteLlmModelId" => $model,
+        "planModeLiteLlmModelId" => $model,
+        "welcomeViewCompleted" => true,
       ];
       @mkdir(dirname($file), 0700, true);
       file_put_contents($file, json_encode($state, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) . "\n");

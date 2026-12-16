@@ -91,8 +91,9 @@ Other Machine settings in that file are kept.
 
 When the platform gives an app an AI key (`DP_AI_VIRTUAL_KEY`, a LiteLLM key), the editor sets up the Cline
 extension to use it: `LITELLM_API_KEY` is set from it, so the key isn't written to a file, and Cline's own settings
-(`~/.cline/data/globalState.json`) get the LiteLLM provider, server and model, and require approval before Cline edits
-files. Only settings that aren't set yet are filled in, so a provider or approvals that people chose are kept. Checked
+(`~/.cline/data/globalState.json`) get the LiteLLM provider, server and model. They're filled in only when no provider
+is set yet, so a provider that people chose is kept. Approvals are left to Cline's own default: it reads and edits files
+without asking, and asks before running commands. Checked
 with Cline 4.1.28; these are Cline's internal settings, so check them when Cline changes.
 
 ---
