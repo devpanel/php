@@ -76,7 +76,7 @@ for the browser-based editor.
 | `CODES_WORKING_DIR` | `$APP_ROOT` | Folder the editor opens |
 | `CODES_USER_DATA_DIR` | `$APP_ROOT/.vscode` | code-server's settings and extensions |
 | `CODES_APP_NAME` | `DevPanel Editor` | Editor name in the browser tab, on the login page and in window titles |
-| `CODES_LOGIN_TEXT` | _Copy the editor password from your app's page in the DevPanel dashboard and paste it here._ | Login page instructions. Needs code-server 4.102.0 or later; older versions keep their default text |
+| `CODES_LOGIN_TEXT` | _Copy the editor password from the page where you opened this editor, and paste it here._ | Login page instructions. Needs code-server 4.102.0 or later; older versions keep their default text |
 | `CODES_RESTRICTED_MODE` | `no` | Set to `yes` to keep VS Code's Restricted Mode (Workspace Trust) |
 | `CODES_SECONDARY_SIDE_BAR` | `hidden` | Whether the side panel on the right (Chat) starts open: `hidden` or `visible`. Empty leaves VS Code's default. Ignored by code-server versions whose VS Code doesn't have the setting |
 | `CODES_TERMINAL_DIR` | _(unset)_ | Folder new terminals start in. Use it with `CODES_WORKING_DIR` to show one folder in the editor while commands such as `composer` and `drush` run from the app root |
