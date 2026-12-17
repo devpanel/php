@@ -2,6 +2,17 @@
 
 Use this file to track work that needs to be done. Lint scripts automatically append baseline-cleanup entries here when all violations for a linter reach zero.
 
+# Task: Allow merged CLI cache workflow to start
+
+## Steps
+- [x] Confirm the public-repository run fails before job startup because `pull_request_target` is restricted by the Actions policy.
+- [x] Replace the restricted trigger with `pull_request: types: [closed]`; the workflow still validates the bot author, same-repository head, and deterministic update branch.
+- [x] Run workflow YAML validation and confirm the workflow is accepted.
+
+## Definition of Done
+- The merged CLI cache workflow uses an event that public-repository pull requests can start automatically.
+- It caches only validated same-repository CLI update PR merges.
+
 # Task: Binary-search code-server versions for older Debian releases
 
 Requested by Darren Oh. The "Detect versions" job took 8 minutes when code-server 4.151.0 came out, because finding the newest release that runs on bullseye (PHP 7.4 and 8.0) tested about 50 releases one at a time. Priorities: first, find the newest compatible release; second, find it quickly; cache only if it helps.

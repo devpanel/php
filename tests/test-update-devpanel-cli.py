@@ -519,6 +519,12 @@ class UpdaterTest(unittest.TestCase):
 
 
 class MergedRevisionTest(unittest.TestCase):
+    def test_cache_workflow_uses_public_repo_safe_trigger(self):
+        workflow = CACHE_WORKFLOW.read_text()
+        self.assertIn("  pull_request:\n", workflow)
+        self.assertIn("    types: [closed]\n", workflow)
+        self.assertNotIn("  pull_request_target:\n", workflow)
+
     def run_cache(self, *, target="main", subject=None, branch=None,
                   platforms="linux-amd64 linux-arm64"):
         sha = "a" * 40
