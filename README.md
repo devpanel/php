@@ -82,7 +82,7 @@ for the browser-based editor.
 | `CODES_SECONDARY_SIDE_BAR` | `hidden` | Whether the side panel on the right (Chat) starts open: `hidden` or `visible`. Empty leaves VS Code's default. Ignored by code-server versions whose VS Code doesn't have the setting |
 | `CODES_TERMINAL_DIR` | _(unset)_ | Folder new terminals start in. Use it with `CODES_WORKING_DIR` to show one folder in the editor while commands such as `composer` and `drush` run from the app root |
 | `DP_VSCODE_EXTENSIONS` | _(unset)_ | Comma-separated extensions (optionally `id@version`) installed from Open VSX at start |
-| `CODES_CLINE_SETUP` | `yes` | When `DP_AI_VIRTUAL_KEY` is set, sets up Cline to use it (see below). `no` leaves Cline alone |
+| `CODES_CLINE_SETUP` | `yes` | When `DP_AI_VIRTUAL_KEY` is set, sets up Cline to use it, and hides Cline's welcome message (see below). `no` leaves Cline alone |
 | `CODES_AI_BASE_URL` | `https://ai.drupalforge.org` | LiteLLM server that `DP_AI_VIRTUAL_KEY` belongs to |
 | `CODES_AI_MODEL` | `openai/gpt-5.6-luna` | Model Cline uses with that key |
 | `CODES_AI_REASONING_EFFORT` | `none` | Reasoning effort Cline asks that model for. Empty leaves the model's default |
@@ -97,6 +97,11 @@ extension to use it: `LITELLM_API_KEY` is set from it, so the key isn't written 
 is set yet, so a provider that people chose is kept. Approvals are left to Cline's own default: it reads and edits files
 without asking, and asks before running commands. Checked
 with Cline 4.1.28; these are Cline's internal settings, so check them when Cline changes.
+
+Unless `CODES_CLINE_SETUP=no`, the editor also hides the "Welcome to Cline" message, because nobody can tell whether
+the person opening the editor has seen it before. When Cline's settings have no record of a version it ran before
+(`clineVersion`), the newest installed Cline's version is written there. Cline then keeps it up to date itself, so
+"Cline has been updated" and the "what's new" banner in its panel still appear as usual. Checked with Cline 4.1.30.
 
 ---
 
