@@ -125,7 +125,7 @@ Baseline JSON files in `tests/baselines/` track pre-existing lint violations per
 
 #### Composite Actions
 - **`.github/actions/build-php-images`** — detects changed PHP versions and runs `docker buildx bake` using `docker-bake.hcl`. Called directly by the trigger workflows below.
-- **`.github/actions/preseed-downloads`** — resolves code-server versions, restores/downloads artifacts into `$RUNNER_TEMP/build-downloads/pre-downloaded/`, and exposes `DOWNLOADS_DIR` + SHA256 outputs for Docker builds.
+- **`.github/actions/preseed-downloads`** — resolves code-server versions, restores/downloads artifacts into `$RUNNER_TEMP/build-downloads/pre-downloaded/`, and exposes `DOWNLOADS_DIR` + SHA256 outputs for Docker builds. When the newest code-server doesn't run on an older Debian release, it binary-searches every stable 4.x minor version (latest patch of each, from all pages of the releases API) for the newest that does. Earlier patches are never chosen, because code-server fixes problems only in its newest minor; a release that can't be downloaded fails the job.
 
 #### Workflows
 - **`docker-build.yml`** — triggered on pushes to `main` or `develop` and by manual `workflow_dispatch`; detects changed versions, builds images per-platform in parallel, and merges platform-specific digests into multi-arch manifests.

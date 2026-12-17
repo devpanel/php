@@ -165,13 +165,21 @@ runs:
         echo "Primary codename: ${PRIMARY_CODENAME} (representative image: ${PRIMARY_IMAGE})" >&2
 
         # ── Step 2: Fetch upstream release data once ──────────────────────────
-        # Save to temp files so the cache-miss download step can reuse them
-        # without re-fetching from the network.
-        CODESERVER_RELEASES_JSON=$(curl -fsSL --retry 3 --retry-all-errors --connect-timeout 30 \
-          -H 'Accept: application/vnd.github+json' \
-          -H "Authorization: Bearer ${GITHUB_TOKEN}" \
-          -H 'X-GitHub-Api-Version: 2022-11-28' \
-          'https://api.github.com/repos/coder/code-server/releases?per_page=100')
+        # Every page, so the search for an older Debian release can reach any
+        # release, not only the 100 newest.  Save to a temp file so the
+        # cache-miss download step can reuse it without re-fetching.
+        CODESERVER_RELEASES_JSON='[]'
+        page=1
+        while :; do
+          PAGE_JSON=$(curl -fsSL --retry 3 --retry-all-errors --connect-timeout 30 \
+            -H 'Accept: application/vnd.github+json' \
+            -H "Authorization: Bearer ${GITHUB_TOKEN}" \
+            -H 'X-GitHub-Api-Version: 2022-11-28' \
+            "https://api.github.com/repos/coder/code-server/releases?per_page=100&page=${page}")
+          [ "$(printf '%s' "$PAGE_JSON" | jq 'length')" -gt 0 ] || break
+          CODESERVER_RELEASES_JSON=$(jq -s 'add' <(printf '%s' "$CODESERVER_RELEASES_JSON") <(printf '%s' "$PAGE_JSON"))
+          page=$((page + 1))
+        done
         printf '%s' "$CODESERVER_RELEASES_JSON" > "$RUNNER_TEMP/cs-releases.json"
 
         # ── Step 3: Resolve code-server for the primary codename ──────────────
@@ -285,8 +293,8 @@ runs:
     # Runs on cache miss (cache-matched-key is empty), or unconditionally when
     # refresh_cache is "true" (e.g. in the rebuild-all workflow).  Downloads primary
     # artifacts, runs compatibility tests for non-primary Debian codenames
-    # (searching backwards for an older compatible version when the primary does
-    # not work), writes a final-versions.env into the cache directory (so
+    # (binary-searching minor versions for the newest compatible one when the
+    # primary does not work), writes a final-versions.env into the cache directory (so
     # subsequent cache-hit runs can recover actual per-codename versions without
     # re-downloading), then downloads all artifacts.
     - name: Download artifacts for all detected Debian tiers (cache miss or refresh)
@@ -370,6 +378,33 @@ runs:
         }
 
         # ── Resolve actual versions for non-primary codenames ──────────────────
+        # When the primary version doesn't work on a codename, binary-search
+        # code-server's minor versions for the newest one that does.  Only the
+        # latest patch of each minor is considered: code-server fixes bugs and
+        # security problems only in its newest minor, so an earlier patch is a
+        # release with problems already known and fixed, and the last patch
+        # of an older minor is the better choice.
+        #
+        # The search relies on compatibility moving one way only: a codename's
+        # libraries never change, and newer code-server releases only need
+        # newer libraries, so in the list (newest first) every release that
+        # fails comes before every release that works.  If that ever stopped
+        # being true, the search would still pick a release that works, but
+        # maybe not the newest one.
+
+        # The latest patch of each stable 4.x minor, newest first by version
+        # number (not publication date: an older minor can get a patch after a
+        # newer minor is out).  The primary version is left out: it's known not
+        # to work on any codename searched here.
+        mapfile -t MINOR_RELEASES < <(printf '%s' "$CODESERVER_RELEASES_JSON" | jq -r '
+          .[] |
+          select(.draft==false and .prerelease==false) |
+          select(.tag_name | test("^v?4\\.[0-9]+\\.[0-9]+$")) |
+          .tag_name | ltrimstr("v")' \
+          | sort -t. -k1,1nr -k2,2nr -k3,3nr \
+          | awk -F. '!seen[$1"."$2]++' \
+          | grep -vxF "$CS_VERSION_PRIMARY" || true)
+
         declare -A CS_VERSION_FOR
         CS_VERSION_FOR[$PRIMARY_CODENAME]="$CS_VERSION_PRIMARY"
 
@@ -378,42 +413,55 @@ runs:
           # IMAGE_bookworm / IMAGE_bullseye etc. are set in resolve.env.
           IMAGE_VAR="IMAGE_${codename}"
           test_image="${!IMAGE_VAR}"
+          DEST_DEB="$RUNNER_TEMP/cs-${codename}-amd64.deb"
           echo "Resolving artifacts for ${codename} (test image: ${test_image})..." >&2
 
           # ── code-server ──────────────────────────────────────────────────────
           if check_deb_on_image "$RUNNER_TEMP/cs-${PRIMARY_CODENAME}-amd64.deb" "$test_image"; then
             CS_VERSION_FOR[$codename]="$CS_VERSION_PRIMARY"
-            cp "$RUNNER_TEMP/cs-${PRIMARY_CODENAME}-amd64.deb" \
-               "$RUNNER_TEMP/cs-${codename}-amd64.deb"
+            cp "$RUNNER_TEMP/cs-${PRIMARY_CODENAME}-amd64.deb" "$DEST_DEB"
             echo "  ${codename} code-server = ${CS_VERSION_PRIMARY} (primary version works)" >&2
-          else
-            echo "  Primary code-server ${CS_VERSION_PRIMARY} incompatible with ${test_image}; searching..." >&2
-            CS_VERSION_FOR[$codename]=""
-            while IFS= read -r candidate; do
-              [ "$candidate" = "$CS_VERSION_PRIMARY" ] && continue
-              echo "  Checking code-server ${candidate} on ${test_image}..." >&2
-              TMP_DEB=$(mktemp --suffix=.deb)
-              if curl -fsSL --retry 3 --retry-all-errors --connect-timeout 30 \
-                   "https://github.com/coder/code-server/releases/download/v${candidate}/code-server_${candidate}_amd64.deb" \
-                   -o "$TMP_DEB" 2>/dev/null \
-                 && head -c 8 "$TMP_DEB" | grep -qF '!<arch>' \
-                 && check_deb_on_image "$TMP_DEB" "$test_image"; then
-                CS_VERSION_FOR[$codename]="$candidate"
-                mv "$TMP_DEB" "$RUNNER_TEMP/cs-${codename}-amd64.deb"
-                echo "  Selected ${codename} code-server: ${candidate}" >&2
-                break
-              else
-                rm -f "$TMP_DEB"
-              fi
-            done < <(printf '%s' "$CODESERVER_RELEASES_JSON" | jq -r '
-              [.[] |
-              select(.draft==false and .prerelease==false) |
-              select(.tag_name | test("^v?4\\.[0-9]+\\.[0-9]+([-+].*)?$")) |
-              .tag_name | ltrimstr("v")] | .[]')
-            [ -n "${CS_VERSION_FOR[$codename]}" ] || {
-              echo "ERROR: no compatible code-server version found for ${test_image}" >&2; exit 1
-            }
+            continue
           fi
+          echo "  Primary code-server ${CS_VERSION_PRIMARY} incompatible with ${test_image}; searching ${#MINOR_RELEASES[@]} minor versions..." >&2
+
+          # BAD is the newest position known not to work (-1: the primary,
+          # just before the list), GOOD the newest known to work (the end of
+          # the list while none is known).  The answer lies after BAD and at
+          # or before GOOD; each check halves the gap.  Only a release that
+          # works is written to DEST_DEB, so it ends up holding GOOD's .deb.
+          bad=-1
+          good=${#MINOR_RELEASES[@]}
+          while [ $((good - bad)) -gt 1 ]; do
+            mid=$(( (bad + good) / 2 ))
+            candidate="${MINOR_RELEASES[$mid]}"
+            echo "  Checking code-server ${candidate} on ${test_image}..." >&2
+            TMP_DEB=$(mktemp --suffix=.deb)
+            # A release that can't be downloaded stops the job: skipping it,
+            # or picking another release instead, would quietly change the
+            # answer, and the artifact cache would keep that answer until the
+            # next code-server release.
+            if ! curl -fsSL --retry 3 --retry-all-errors --connect-timeout 30 \
+                   "https://github.com/coder/code-server/releases/download/v${candidate}/code-server_${candidate}_amd64.deb" \
+                   -o "$TMP_DEB" \
+               || ! grep -qF '!<arch>' < <(head -c 8 "$TMP_DEB"); then
+              echo "ERROR: could not download code-server ${candidate} for the compatibility check" >&2
+              exit 1
+            fi
+            if check_deb_on_image "$TMP_DEB" "$test_image"; then
+              mv "$TMP_DEB" "$DEST_DEB"
+              good=$mid
+            else
+              rm -f "$TMP_DEB"
+              bad=$mid
+            fi
+          done
+
+          if [ "$good" -ge "${#MINOR_RELEASES[@]}" ]; then
+            echo "ERROR: no compatible code-server version found for ${test_image}" >&2; exit 1
+          fi
+          CS_VERSION_FOR[$codename]="${MINOR_RELEASES[$good]}"
+          echo "  Selected ${codename} code-server: ${MINOR_RELEASES[$good]}" >&2
         done
 
         # ── Write final-versions.env into the preseed-artifacts cache dir ──────
