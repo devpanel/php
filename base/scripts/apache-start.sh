@@ -71,14 +71,138 @@ if [[ "$CODES_ENABLE" == "yes" ]]; then
     done
   fi
 
+  # Build code-server's options. The image is configured with CODES_* environment variables;
+  # this turns them into command-line options for code-server. code-server reads only some of
+  # these settings from environment variables of its own (CODE_SERVER_APP_NAME only from 4.150),
+  # and older versions ignore ones they don't know, so options are passed the same way on every
+  # code-server version the images ship. Options a version doesn't support are left out.
+  _codes_args=(--port "$CODES_PORT" --host 0.0.0.0 --user-data-dir="$CODES_USER_DATA_DIR")
+  [[ "$CODES_AUTH" == "yes" ]] || _codes_args+=(--auth none)
+
+  # The editor's name, shown in the browser tab, on the login page and in window titles.
+  [ -n "${CODES_APP_NAME:-}" ] && _codes_args+=(--app-name "$CODES_APP_NAME")
+
+  # Restricted Mode (VS Code's Workspace Trust) protects nothing here: anyone who can open
+  # the editor already has a terminal as the app user. Set CODES_RESTRICTED_MODE=yes to keep it.
+  [[ "${CODES_RESTRICTED_MODE:-no}" == "yes" ]] || _codes_args+=(--disable-workspace-trust)
+
+  # Don't replace VS Code's Getting Started page with an advertisement for Coder.
+  _codes_args+=(--disable-getting-started-override)
+
+  # Login page instructions. Older code-server versions (before 4.102.0) can't change
+  # this text and stop on an unknown option, so only pass it to versions that support it.
+  _codes_version="$(code-server --version 2>/dev/null | awk 'NR == 1 { print $1 }')"
+  _codes_at_least() { [ "$(printf '%s\n%s\n' "$1" "$_codes_version" | sort -V | head -n 1)" = "$1" ]; }
+  if [ -n "${CODES_LOGIN_TEXT:-}" ] && [ -n "$_codes_version" ] && _codes_at_least 4.102.0; then
+    _codes_i18n=/etc/code-server-i18n.json
+    # PHP writes the JSON so that any quotes in the text are escaped. The $ signs are PHP's.
+    # shellcheck disable=SC2016
+    CODES_LOGIN_TEXT="$CODES_LOGIN_TEXT" php -r '
+      $text = getenv("CODES_LOGIN_TEXT");
+      echo json_encode([
+        "LOGIN_PASSWORD" => $text,
+        "LOGIN_USING_ENV_PASSWORD" => $text,
+        "LOGIN_USING_HASHED_PASSWORD" => $text,
+      ], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE), "\n";
+    ' > "$_codes_i18n"
+    chmod 644 "$_codes_i18n"
+    _codes_args+=(--i18n "$_codes_i18n")
+  fi
+
+  # Editor defaults, added to people's own settings (code-server's User settings) only where
+  # they haven't set them, so a choice made in the editor is kept. (Machine settings would
+  # override people's settings, not give them defaults.) An empty variable adds nothing.
+  # - CODES_SECONDARY_SIDE_BAR: whether the side panel on the right (Chat) starts open.
+  # - CODES_TERMINAL_DIR: the folder new terminals start in, when it isn't the editor's folder.
+  _codes_user_settings="$CODES_USER_DATA_DIR/User/settings.json"
+  # PHP edits the JSON so that existing settings, nested ones included, are kept as they are.
+  # The $ signs are PHP's.
+  # shellcheck disable=SC2016
+  sudo -u "${SUDO_USER:-$USER}" -E -- php -r '
+    $file = $argv[1];
+    $settings = new stdClass();
+    if (is_file($file)) {
+      $settings = json_decode(file_get_contents($file));
+      if (!$settings instanceof stdClass) {
+        fwrite(STDERR, "code-server: $file is not a plain JSON object; editor defaults not added.\n");
+        exit(0);
+      }
+    }
+    $defaults = [
+      "workbench.secondarySideBar.defaultVisibility" => getenv("CODES_SECONDARY_SIDE_BAR"),
+      "terminal.integrated.cwd" => getenv("CODES_TERMINAL_DIR"),
+    ];
+    $changed = false;
+    foreach ($defaults as $key => $value) {
+      if ($value !== false && $value !== "" && !property_exists($settings, $key)) {
+        $settings->{$key} = $value;
+        $changed = true;
+      }
+    }
+    if ($changed) {
+      @mkdir(dirname($file), 0755, true);
+      file_put_contents($file, json_encode($settings, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) . "\n");
+    }
+  ' "$_codes_user_settings"
+
+  # Set up Cline to use the app's AI key, when the platform gives it one (DP_AI_VIRTUAL_KEY,
+  # a LiteLLM key). Cline's LiteLLM provider reads LITELLM_API_KEY when no key is saved, so the
+  # key isn't written to a file. Cline's own settings (globalState.json in its data folder, found
+  # as Cline finds it: CLINE_DATA_DIR, else $CLINE_DIR/data, else ~/.cline/data) are only
+  # filled in when no provider is set yet, so a provider people chose is kept. Approvals are
+  # left to Cline's own default, which lets it read and edit files without asking. Set
+  # CODES_CLINE_SETUP=no to leave Cline alone.
+  if [ -n "${DP_AI_VIRTUAL_KEY:-}" ] && [[ "${CODES_CLINE_SETUP:-yes}" != "no" ]]; then
+    export LITELLM_API_KEY="${LITELLM_API_KEY:-$DP_AI_VIRTUAL_KEY}"
+    # PHP edits the JSON so that existing settings are kept. The $ signs are PHP's.
+    # shellcheck disable=SC2016
+    sudo -u "${SUDO_USER:-$USER}" -E -- php -r '
+      $dir = trim((string) getenv("CLINE_DATA_DIR"));
+      if ($dir === "") {
+        $dir = trim((string) getenv("CLINE_DIR"));
+        $dir = ($dir === "" ? getenv("HOME") . "/.cline" : $dir) . "/data";
+      }
+      $file = "$dir/globalState.json";
+      $state = new stdClass();
+      if (is_file($file)) {
+        $state = json_decode(file_get_contents($file));
+        if (!$state instanceof stdClass) {
+          fwrite(STDERR, "code-server: $file is not a plain JSON object; Cline not set up.\n");
+          exit(0);
+        }
+      }
+      if (!empty($state->actModeApiProvider) || !empty($state->planModeApiProvider)) {
+        exit(0);
+      }
+      $model = getenv("CODES_AI_MODEL") ?: "openai/gpt-5.6-luna";
+      $new = [
+        "actModeApiProvider" => "litellm",
+        "planModeApiProvider" => "litellm",
+        "liteLlmBaseUrl" => getenv("CODES_AI_BASE_URL") ?: "https://ai.drupalforge.org",
+        "actModeLiteLlmModelId" => $model,
+        "planModeLiteLlmModelId" => $model,
+        "welcomeViewCompleted" => true,
+      ];
+      // Unset means "none"; empty leaves the default of the model.
+      $effort = getenv("CODES_AI_REASONING_EFFORT");
+      $effort = $effort === false ? "none" : $effort;
+      if ($effort !== "") {
+        $new += ["actModeReasoningEffort" => $effort, "planModeReasoningEffort" => $effort];
+      }
+      foreach ($new as $key => $value) {
+        if (!property_exists($state, $key)) {
+          $state->{$key} = $value;
+        }
+      }
+      @mkdir(dirname($file), 0700, true);
+      file_put_contents($file, json_encode($state, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) . "\n");
+    '
+  fi
+
   # Start the primary process and put it in the background.
   apache2-foreground &
   # Start the helper process.
-  if [[ "$CODES_AUTH" == "yes" ]]; then
-    sudo -u "${SUDO_USER:-$USER}" -E -- code-server --port "$CODES_PORT" --host 0.0.0.0 "$CODES_WORKING_DIR" --user-data-dir="$CODES_USER_DATA_DIR"
-  else
-    sudo -u "${SUDO_USER:-$USER}" -E -- code-server --auth none --port "$CODES_PORT" --host 0.0.0.0 "$CODES_WORKING_DIR" --user-data-dir="$CODES_USER_DATA_DIR"
-  fi
+  sudo -u "${SUDO_USER:-$USER}" -E -- code-server "${_codes_args[@]}" "$CODES_WORKING_DIR"
   # Now bring it to the foreground.
   fg %1
 else

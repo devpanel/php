@@ -72,7 +72,30 @@ for the browser-based editor.
 | `GIT_BRANCH` | `master` | Default Git branch |
 | `CODES_PORT` | `8080` | code-server listen port |
 | `CODES_ENABLE` | `yes` | Set to `no` to disable code-server |
-| `CODES_AUTH` | _(unset)_ | Set to `yes` to require a password |
+| `CODES_AUTH` | _(unset)_ | Set to `yes` to require a password (code-server reads it from `PASSWORD`) |
+| `CODES_WORKING_DIR` | `$APP_ROOT` | Folder the editor opens |
+| `CODES_USER_DATA_DIR` | `$APP_ROOT/.vscode` | code-server's settings and extensions |
+| `CODES_APP_NAME` | `DevPanel Editor` | Editor name in the browser tab, on the login page and in window titles |
+| `CODES_LOGIN_TEXT` | _Copy the editor password from the page where you opened this editor, and paste it here._ | Login page instructions. Needs code-server 4.102.0 or later; older versions keep their default text |
+| `CODES_RESTRICTED_MODE` | `no` | Set to `yes` to keep VS Code's Restricted Mode (Workspace Trust) |
+| `CODES_SECONDARY_SIDE_BAR` | `hidden` | Whether the side panel on the right (Chat) starts open: `hidden` or `visible`. Empty leaves VS Code's default. Ignored by code-server versions whose VS Code doesn't have the setting |
+| `CODES_TERMINAL_DIR` | _(unset)_ | Folder new terminals start in. Use it with `CODES_WORKING_DIR` to show one folder in the editor while commands such as `composer` and `drush` run from the app root |
+| `DP_VSCODE_EXTENSIONS` | _(unset)_ | Comma-separated extensions (optionally `id@version`) installed from Open VSX at start |
+| `CODES_CLINE_SETUP` | `yes` | When `DP_AI_VIRTUAL_KEY` is set, sets up Cline to use it (see below). `no` leaves Cline alone |
+| `CODES_AI_BASE_URL` | `https://ai.drupalforge.org` | LiteLLM server that `DP_AI_VIRTUAL_KEY` belongs to |
+| `CODES_AI_MODEL` | `openai/gpt-5.6-luna` | Model Cline uses with that key |
+| `CODES_AI_REASONING_EFFORT` | `none` | Reasoning effort Cline asks that model for. Empty leaves the model's default |
+
+`CODES_SECONDARY_SIDE_BAR` and `CODES_TERMINAL_DIR` are added to people's own editor settings
+(`$CODES_USER_DATA_DIR/User/settings.json`) only where those settings aren't set yet, so a choice made in the editor
+is kept. Other settings in that file are kept as they are.
+
+When the platform gives an app an AI key (`DP_AI_VIRTUAL_KEY`, a LiteLLM key), the editor sets up the Cline
+extension to use it: `LITELLM_API_KEY` is set from it, so the key isn't written to a file, and Cline's own settings
+(`~/.cline/data/globalState.json`) get the LiteLLM provider, server, model and reasoning effort. They're filled in only when no provider
+is set yet, so a provider that people chose is kept. Approvals are left to Cline's own default: it reads and edits files
+without asking, and asks before running commands. Checked
+with Cline 4.1.28; these are Cline's internal settings, so check them when Cline changes.
 
 ---
 

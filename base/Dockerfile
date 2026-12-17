@@ -135,6 +135,11 @@ ENV CODES_PORT=8080
 ENV CODES_WORKING_DIR=$APP_ROOT
 ENV CODES_USER_DATA_DIR=$APP_ROOT/.vscode
 ENV CODES_ENABLE=yes
+# Editor name, login text, Restricted Mode and Chat panel (see "Environment variables" in README.md).
+ENV CODES_APP_NAME="DevPanel Editor"
+ENV CODES_LOGIN_TEXT="Copy the editor password from the page where you opened this editor, and paste it here."
+ENV CODES_RESTRICTED_MODE=no
+ENV CODES_SECONDARY_SIDE_BAR=hidden
 
 # Install runtime packages common to all PHP versions.
 # NOTE: libavif-dev (8.1+), libpcre2-dev (8.0+), libpcre3/libpcre3-dev (7.4),
