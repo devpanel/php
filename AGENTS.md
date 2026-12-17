@@ -151,7 +151,7 @@ Baseline JSON files in `tests/baselines/` track pre-existing lint violations per
 | `CODES_RESTRICTED_MODE` | `no` | `yes` keeps Restricted Mode |
 | `CODES_SECONDARY_SIDE_BAR` | `hidden` | Whether the right-hand side panel (Chat) starts open |
 | `CODES_TERMINAL_DIR` | _(unset)_ | Folder new terminals start in |
-| `CODES_CLINE_SETUP` | `yes` | Set up Cline to use `DP_AI_VIRTUAL_KEY` when it's set |
+| `CODES_CLINE_SETUP` | `yes` | Set up Cline to use `DP_AI_VIRTUAL_KEY` when it's set, and hide Cline's welcome message |
 
 The full list of code-server variables is in `README.md`.
 

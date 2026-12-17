@@ -2,6 +2,21 @@
 
 Use this file to track work that needs to be done. Lint scripts automatically append baseline-cleanup entries here when all violations for a linter reach zero.
 
+# Task: Hide Cline's welcome message
+
+Requested by Darren Oh. Nobody can tell whether the person opening an editor has seen "Welcome to Cline" before, so it shouldn't appear. Cline's update message and "what's new" banner stay as they are.
+
+## Steps
+- [x] At start, when Cline's `globalState.json` has no `clineVersion`, write the newest installed Cline's version there, keeping other settings; skipped with `CODES_CLINE_SETUP=no`.
+- [x] Do it in the same block as the AI key setup, so Cline's settings file is found, read and written once.
+- [x] Document it in `README.md` and `AGENTS.md`.
+- [x] Check with code-server 4.151.0 and Cline 4.1.30: a fresh install shows no message; an editor whose Cline last ran 4.0.9 still shows "Cline has been updated to v4.1.30".
+- [ ] Build and run an image in CI, and open its editor.
+
+## Definition of Done
+- New editors start without "Welcome to Cline"; Cline's update message and banner are unchanged.
+- Lint and build/run tests pass in CI.
+
 # Task: Turn Xdebug off by default
 
 Requested by Darren Oh.

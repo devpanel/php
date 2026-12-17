@@ -148,18 +148,37 @@ if [[ "$CODES_ENABLE" == "yes" ]]; then
     }
   ' "$_codes_user_settings"
 
-  # Set up Cline to use the app's AI key, when the platform gives it one (DP_AI_VIRTUAL_KEY,
-  # a LiteLLM key). Cline's LiteLLM provider reads LITELLM_API_KEY when no key is saved, so the
-  # key isn't written to a file. Cline's own settings (globalState.json in its data folder, found
-  # as Cline finds it: CLINE_DATA_DIR, else $CLINE_DIR/data, else ~/.cline/data) are only
-  # filled in when no provider is set yet, so a provider people chose is kept. Approvals are
-  # left to Cline's own default, which lets it read and edit files without asking. Set
-  # CODES_CLINE_SETUP=no to leave Cline alone.
-  if [ -n "${DP_AI_VIRTUAL_KEY:-}" ] && [[ "${CODES_CLINE_SETUP:-yes}" != "no" ]]; then
-    export LITELLM_API_KEY="${LITELLM_API_KEY:-$DP_AI_VIRTUAL_KEY}"
+  # Cline's own settings live in globalState.json in its data folder, found as Cline finds it:
+  # CLINE_DATA_DIR, else $CLINE_DIR/data, else ~/.cline/data. Other settings in it are kept.
+  # Set CODES_CLINE_SETUP=no to leave Cline alone.
+  # - When the platform gives the app an AI key (DP_AI_VIRTUAL_KEY, a LiteLLM key), set Cline up
+  #   to use it. Cline's LiteLLM provider reads LITELLM_API_KEY when no key is saved, so the key
+  #   isn't written to a file. The provider, server, model and reasoning effort are filled in only
+  #   when no provider is set yet, so a provider people chose is kept. Approvals are left to
+  #   Cline's own default, which lets it read and edit files without asking.
+  # - Hide the "Welcome to Cline" message. Cline shows it when it has no record of a version it
+  #   ran before (clineVersion; checked with Cline 4.1.30). Nobody can tell whether the person
+  #   opening the editor has seen it before, so when that record is missing, it's filled in with
+  #   the newest Cline installed. Cline keeps it up to date from then on, so "Cline has been
+  #   updated" and the "what's new" banner in its panel still appear as usual.
+  if [[ "${CODES_CLINE_SETUP:-yes}" != "no" ]]; then
+    if [ -n "${DP_AI_VIRTUAL_KEY:-}" ]; then
+      export LITELLM_API_KEY="${LITELLM_API_KEY:-$DP_AI_VIRTUAL_KEY}"
+    fi
     # PHP edits the JSON so that existing settings are kept. The $ signs are PHP's.
     # shellcheck disable=SC2016
     sudo -u "${SUDO_USER:-$USER}" -E -- php -r '
+      $version = "";
+      foreach (glob($argv[1] . "/saoudrizwan.claude-dev-*/package.json") ?: [] as $package) {
+        $found = json_decode((string) file_get_contents($package));
+        if (isset($found->version) && is_string($found->version) && version_compare($found->version, $version ?: "0", ">")) {
+          $version = $found->version;
+        }
+      }
+      $key = (string) getenv("DP_AI_VIRTUAL_KEY");
+      if ($version === "" && $key === "") {
+        exit(0);
+      }
       $dir = trim((string) getenv("CLINE_DATA_DIR"));
       if ($dir === "") {
         $dir = trim((string) getenv("CLINE_DIR"));
@@ -174,32 +193,39 @@ if [[ "$CODES_ENABLE" == "yes" ]]; then
           exit(0);
         }
       }
-      if (!empty($state->actModeApiProvider) || !empty($state->planModeApiProvider)) {
-        exit(0);
-      }
-      $model = getenv("CODES_AI_MODEL") ?: "openai/gpt-5.6-luna";
-      $new = [
-        "actModeApiProvider" => "litellm",
-        "planModeApiProvider" => "litellm",
-        "liteLlmBaseUrl" => getenv("CODES_AI_BASE_URL") ?: "https://ai.drupalforge.org",
-        "actModeLiteLlmModelId" => $model,
-        "planModeLiteLlmModelId" => $model,
-        "welcomeViewCompleted" => true,
-      ];
-      // Unset means "none"; empty leaves the default of the model.
-      $effort = getenv("CODES_AI_REASONING_EFFORT");
-      $effort = $effort === false ? "none" : $effort;
-      if ($effort !== "") {
-        $new += ["actModeReasoningEffort" => $effort, "planModeReasoningEffort" => $effort];
-      }
-      foreach ($new as $key => $value) {
-        if (!property_exists($state, $key)) {
-          $state->{$key} = $value;
+      $changed = false;
+      if ($key !== "" && empty($state->actModeApiProvider) && empty($state->planModeApiProvider)) {
+        $model = getenv("CODES_AI_MODEL") ?: "openai/gpt-5.6-luna";
+        $new = [
+          "actModeApiProvider" => "litellm",
+          "planModeApiProvider" => "litellm",
+          "liteLlmBaseUrl" => getenv("CODES_AI_BASE_URL") ?: "https://ai.drupalforge.org",
+          "actModeLiteLlmModelId" => $model,
+          "planModeLiteLlmModelId" => $model,
+          "welcomeViewCompleted" => true,
+        ];
+        // Unset means "none"; empty leaves the default of the model.
+        $effort = getenv("CODES_AI_REASONING_EFFORT");
+        $effort = $effort === false ? "none" : $effort;
+        if ($effort !== "") {
+          $new += ["actModeReasoningEffort" => $effort, "planModeReasoningEffort" => $effort];
+        }
+        foreach ($new as $name => $value) {
+          if (!property_exists($state, $name)) {
+            $state->{$name} = $value;
+            $changed = true;
+          }
         }
       }
-      @mkdir(dirname($file), 0700, true);
-      file_put_contents($file, json_encode($state, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) . "\n");
-    '
+      if ($version !== "" && empty($state->clineVersion)) {
+        $state->clineVersion = $version;
+        $changed = true;
+      }
+      if ($changed) {
+        @mkdir(dirname($file), 0700, true);
+        file_put_contents($file, json_encode($state, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) . "\n");
+      }
+    ' "$CODES_USER_DATA_DIR/extensions"
   fi
 
   # Start the primary process and put it in the background.
