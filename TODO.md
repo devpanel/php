@@ -2,6 +2,26 @@
 
 Use this file to track work that needs to be done. Lint scripts automatically append baseline-cleanup entries here when all violations for a linter reach zero.
 
+# Task: Binary-search code-server versions for older Debian releases
+
+Requested by Darren Oh. The "Detect versions" job took 8 minutes when code-server 4.151.0 came out, because finding the newest release that runs on bullseye (PHP 7.4 and 8.0) tested about 50 releases one at a time. Priorities: first, find the newest compatible release; second, find it quickly; cache only if it helps.
+
+## Steps
+- [x] Fetch every page of code-server releases, not only the 100 newest, so an older Debian release can always reach its answer.
+- [x] Replace the one-by-one search in `.github/actions/preseed-downloads/action.yml` with a binary search over minor versions (latest patch of each, sorted by version number).
+- [x] Consider only the latest patch of each minor: code-server fixes problems only in its newest minor, so an earlier patch is a superseded release.
+- [x] Fail the job when a release can't be downloaded, rather than skipping it or substituting another release.
+- [x] No new cache: a remembered answer would save about a minute per code-server release, but could hide a newer compatible release if the compatibility check changes.
+- [x] Test locally with stand-ins for the API, downloads, `dpkg-deb` and Docker.
+- [x] Run YAML lint (matches baseline) and shellcheck on the changed steps (no new warnings).
+- [x] Document the search in `AGENTS.md`.
+- [x] Confirm in CI that bullseye still gets code-server 4.106.3: Test run 50077455878 (all versions, no preseed cache) selected 4.106.3 after 7 checks; the download step took 65 seconds instead of 455.
+
+## Definition of Done
+- The search picks the newest minor version whose latest patch works on each older Debian release, from all of code-server's releases.
+- For bullseye it takes about 7 compatibility checks instead of about 50.
+- CI passes.
+
 # Task: Name the editor, explain its login and stop Restricted Mode
 
 ## Steps
