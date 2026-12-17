@@ -32,6 +32,9 @@ if [ -n "${PHP_MAX_INPUT_VARS:-}" ]; then
   _v=$(_escape_sed "${PHP_MAX_INPUT_VARS}"); sed -i "s|{{PHP_MAX_INPUT_VARS}}|${_v}|" "${PHP_EXT_DIR}/zz-www.ini"
 fi
 
+# Xdebug mode. Always substituted, so an empty value can't leave the placeholder in place.
+_v=$(_escape_sed "${PHP_XDEBUG_MODE:-off}"); sed -i "s|{{PHP_XDEBUG_MODE}}|${_v}|" "${PHP_EXT_DIR}/zz-www.ini"
+
 # Add custom php.ini if it exists.
 [ -f "$PHP_CUSTOM_INI" ] && cp "$PHP_CUSTOM_INI" "${PHP_EXT_DIR}/zzz-www-custom.ini"
 

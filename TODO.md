@@ -2,6 +2,22 @@
 
 Use this file to track work that needs to be done. Lint scripts automatically append baseline-cleanup entries here when all violations for a linter reach zero.
 
+# Task: Turn Xdebug off by default
+
+Requested by Darren Oh.
+
+## Steps
+- [x] Add `xdebug.mode = {{PHP_XDEBUG_MODE}}` to `base/templates/php.ini`, with `ENV PHP_XDEBUG_MODE=off` in `base/Dockerfile`.
+- [x] Substitute it in `base/scripts/apache-start.sh` every time, falling back to `off` when the variable is empty.
+- [x] Document `PHP_XDEBUG_MODE` in `README.md` and `AGENTS.md`.
+- [x] Check the substitution with empty, `debug` and `debug,develop` values, and that PHP without Xdebug ignores the setting. Shell syntax checks pass.
+- [ ] Build and run an image with Xdebug (8.3–8.6) and confirm `php -r 'echo ini_get("xdebug.mode");'` prints `off` after start, and `debug` with `PHP_XDEBUG_MODE=debug`.
+
+## Definition of Done
+- Images with Xdebug start with `xdebug.mode=off`; `PHP_XDEBUG_MODE` turns it on.
+- Images without Xdebug (7.4–8.2) start without warnings.
+- Lint and build/run tests pass in CI.
+
 # Task: Allow merged CLI cache workflow to start
 
 ## Steps

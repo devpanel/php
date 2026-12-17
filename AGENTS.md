@@ -143,6 +143,7 @@ Baseline JSON files in `tests/baselines/` track pre-existing lint violations per
 | `PHP_MEMORY_LIMIT` | `4096M` | PHP memory limit |
 | `PHP_MAX_EXECUTION_TIME` | `600` | PHP max execution time |
 | `PHP_UPLOAD_MAX_FILESIZE` | `64M` | Upload file size limit |
+| `PHP_XDEBUG_MODE` | `off` | Xdebug mode (`debug` turns step debugging on); Xdebug is in PHP 8.3+ |
 | `CODES_PORT` | `8080` | Code Server port |
 | `CODES_ENABLE` | `yes` | Enable/disable Code Server |
 | `CODES_APP_NAME` | `DevPanel Editor` | Editor name in the browser tab, login page and window titles |
