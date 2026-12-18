@@ -2,23 +2,6 @@
 
 Use this file to track work that needs to be done. Lint scripts automatically append baseline-cleanup entries here when all violations for a linter reach zero.
 
-# Task: Trust the editor's folder in Cline
-
-Requested by Darren Oh. Cline 4.1.30 asks "Do you trust the files in this folder?" in place of its chat, separately from VS Code's Workspace Trust, which the images already turn off. Every editor should open with Cline ready to use.
-
-## Steps
-- [x] At start, add `CODES_WORKING_DIR` (as given and with links followed) to Cline's `settings/trusted-workspaces.json` in its data folder, keeping other entries; skipped with `CODES_CLINE_SETUP=no` or `CODES_RESTRICTED_MODE=yes`, or when Cline isn't installed.
-- [x] Check the file format and path against Cline 4.1.30's source (`sdk/packages/shared/src/storage/workspace-trust.ts`).
-- [x] Test the script's PHP on its own: new file, no duplicates, other entries kept, `CODES_RESTRICTED_MODE=yes`, malformed files (not an object, a list that isn't an array, entries that aren't strings).
-- [x] Document it in `README.md` and `AGENTS.md`.
-- [x] Build and run an image in CI.
-- [x] Open the editor of a fresh app built from the new image: Cline shows its chat, with no trust question and no "Welcome to Cline" (Darren, December 17, 2026, US Eastern).
-- [ ] Restart that app's container and open its editor again: Cline still shows its chat.
-
-## Definition of Done
-- New and restarted editors open with Cline's chat, not its folder-trust question.
-- Lint and build/run tests pass in CI.
-
 # Task: Turn Xdebug off by default
 
 Requested by Darren Oh.
