@@ -16,6 +16,11 @@
 #   remote forwarding, tunnels and X11 are not.
 #
 # A problem here is reported and SSH stays off; it never stops the web server from starting.
+# Any failed step stops the script, and sshd starts only if its settings in effect are the
+# ones written here, so a problem can never leave a less restricted server running.
+
+set -eE
+trap 'echo "ssh: setup failed (line $LINENO); SSH not started." >&2' ERR
 
 ssh_user="${SUDO_USER:-$USER}"
 ssh_home="$(getent passwd "$ssh_user" | cut -d: -f6)"
@@ -32,8 +37,8 @@ if ! [[ "$ssh_port" =~ ^[0-9]+$ ]]; then
   exit 1
 fi
 
-# Host keys made when the image was built are never used.
-rm -f /etc/ssh/ssh_host_*
+# Host keys. The build removes the ones OpenSSH makes when it's installed; these are made on
+# first start and kept, so the app's identity stays the same while SSH_HOST_KEY_DIR does.
 mkdir -p "$key_dir"
 chmod 700 "$key_dir"
 for type in ed25519 ecdsa rsa; do
@@ -46,6 +51,10 @@ done
 # Trusted keys. Lines already in the file are kept; new ones are added once.
 mkdir -p "$ssh_home/.ssh"
 touch "$ssh_home/.ssh/authorized_keys"
+# A file whose last line has no line break would join the next key onto it.
+if [ -s "$ssh_home/.ssh/authorized_keys" ] && [ -n "$(tail -c 1 "$ssh_home/.ssh/authorized_keys")" ]; then
+  echo >> "$ssh_home/.ssh/authorized_keys"
+fi
 if [ -n "${SSH_AUTHORIZED_KEYS:-}" ]; then
   while IFS= read -r key; do
     key="${key%$'\r'}"
@@ -105,4 +114,16 @@ if ! /usr/sbin/sshd -t 2> /tmp/sshd-config-test.log; then
   cat /tmp/sshd-config-test.log >&2
   exit 1
 fi
+
+# Start only if these settings are the ones in effect: an earlier setting elsewhere (sshd keeps
+# the first value it reads) or a drop-in that wasn't read would otherwise loosen them.
+effective="$(/usr/sbin/sshd -T 2>/dev/null)"
+for want in "port $ssh_port" "allowusers $ssh_user" "permitrootlogin no" "authenticationmethods publickey" \
+            "passwordauthentication no" "allowtcpforwarding local" \
+            "permittunnel no" "gatewayports no"; do
+  if ! grep -qxF -- "$want" <<< "$effective"; then
+    echo "ssh: setting \"$want\" isn't in effect; SSH not started." >&2
+    exit 1
+  fi
+done
 /usr/sbin/sshd

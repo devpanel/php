@@ -449,6 +449,8 @@ Requested by Darren Oh. DevPanel decision 0039 (SSH access to app containers) in
 - [x] Tested against OpenSSH 9.6 (Ubuntu 24.04): key sign-in, other keys, root and passwords refused, environment,
   local forwarding allowed, remote forwarding refused, SFTP, host keys and trusted keys kept on a second start.
 - [x] Add functional checks to `tests/run-dockerfile.sh`; document the settings in `README.md` and `AGENTS.md`.
+- [x] Copilot review: fail closed (stop on any failed step, start only if the settings in effect are these), keep
+  host keys kept in `/etc/ssh` across restarts, and add a missing final line break to `authorized_keys` before adding keys.
 - [ ] CI builds and run tests pass for every version, including bullseye (PHP 7.4 and 8.0, OpenSSH 8.4).
 
 ## Definition of Done
