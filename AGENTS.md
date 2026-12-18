@@ -152,6 +152,10 @@ Baseline JSON files in `tests/baselines/` track pre-existing lint violations per
 | `CODES_SECONDARY_SIDE_BAR` | `hidden` | Whether the right-hand side panel (Chat) starts open |
 | `CODES_TERMINAL_DIR` | _(unset)_ | Folder new terminals start in |
 | `CODES_CLINE_SETUP` | `yes` | Set up Cline to use `DP_AI_VIRTUAL_KEY` when it's set, hide Cline's welcome message, and trust the editor's folder in Cline |
+| `SSH_ENABLE` | `no` | `yes` starts OpenSSH's server for the app user, keys only (`scripts/ssh-start.sh`) |
+| `SSH_AUTHORIZED_KEYS` | _(unset)_ | Public keys allowed to sign in, one per line |
+| `SSH_PORT` | `22` | SSH server port |
+| `SSH_HOST_KEY_DIR` | `/etc/ssh/host-keys` | Where host keys are made on first start and kept |
 
 The full list of code-server variables is in `README.md`.
 

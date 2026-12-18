@@ -142,6 +142,11 @@ ENV CODES_LOGIN_TEXT="Copy the editor password from the page where you opened th
 ENV CODES_RESTRICTED_MODE=no
 ENV CODES_SECONDARY_SIDE_BAR=hidden
 
+# SSH access, off by default (see "SSH access" in README.md and scripts/ssh-start.sh).
+ENV SSH_ENABLE=no
+ENV SSH_PORT=22
+ENV SSH_HOST_KEY_DIR=/etc/ssh/host-keys
+
 # Install runtime packages common to all PHP versions.
 # NOTE: libavif-dev (8.1+), libpcre2-dev (8.0+), libpcre3/libpcre3-dev (7.4),
 # and the gd build libraries (libjpeg62-turbo-dev, libpng-dev, libwebp-dev,
@@ -186,6 +191,7 @@ RUN echo 'Dpkg::Use-Pty "0";' > /etc/apt/apt.conf.d/01dpkg-no-pty \
     && sed -i '/en_US.UTF-8/s/^# //g' /etc/locale.gen \
     && locale-gen en_US.UTF-8 \
     && update-locale LANG=en_US.UTF-8 \
+    && rm -f /etc/ssh/ssh_host_* \
     && rm -rf /var/lib/apt/lists/* \
     && rm -f /etc/apt/apt.conf.d/01dpkg-no-pty
 

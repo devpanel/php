@@ -175,6 +175,18 @@ test_base() {
   assert_contains "$image" "Apache" "apache2 binary present" \
     apache2 -v
 
+  # SSH: the image carries no host keys of its own, and with SSH turned on the app user can
+  # sign in with a trusted key and gets the container's environment (scripts/ssh-start.sh).
+  assert_empty "$image" "no SSH host keys built into the image" \
+    sh -c 'ls /etc/ssh/ssh_host_* 2>/dev/null || true'
+  # shellcheck disable=SC2016  # Expanded inside the container, not here.
+  assert_contains "$image" "^ssh-session:/var/www/html$" "SSH sign-in with a trusted key" \
+    sudo -E bash -c '
+      ssh-keygen -q -t ed25519 -N "" -f /tmp/test-key \
+        && SSH_AUTHORIZED_KEYS="$(cat /tmp/test-key.pub)" bash /scripts/ssh-start.sh \
+        && ssh -o BatchMode=yes -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR \
+             -i /tmp/test-key www@127.0.0.1 "echo ssh-session:\$APP_ROOT"'
+
   # PHP extensions: common extensions that should always be installed
   assert_contains "$image" "PDO" "PDO extension loaded" \
     php -m

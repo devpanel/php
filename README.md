@@ -86,6 +86,10 @@ for the browser-based editor.
 | `CODES_AI_BASE_URL` | `https://ai.drupalforge.org` | LiteLLM server that `DP_AI_VIRTUAL_KEY` belongs to |
 | `CODES_AI_MODEL` | `openai/gpt-5.6-luna` | Model Cline uses with that key |
 | `CODES_AI_REASONING_EFFORT` | `none` | Reasoning effort Cline asks that model for. Empty leaves the model's default |
+| `SSH_ENABLE` | `no` | Set to `yes` to start an SSH server for the app user (see [SSH access](#ssh-access)) |
+| `SSH_AUTHORIZED_KEYS` | _(unset)_ | Public keys allowed to sign in, one per line |
+| `SSH_PORT` | `22` | Port the SSH server listens on |
+| `SSH_HOST_KEY_DIR` | `/etc/ssh/host-keys` | Where the server's host keys are made and kept. Point it at storage that survives restarts |
 
 `CODES_SECONDARY_SIDE_BAR` and `CODES_TERMINAL_DIR` are added to people's own editor settings
 (`$CODES_USER_DATA_DIR/User/settings.json`) only where those settings aren't set yet, so a choice made in the editor
@@ -108,6 +112,25 @@ Cline also asks "Do you trust the files in this folder?" in place of its chat un
 question protects nothing here, because anyone who can open the editor already has a terminal as the app user. Unless
 `CODES_CLINE_SETUP=no` or `CODES_RESTRICTED_MODE=yes`, the editor's folder (`CODES_WORKING_DIR`, as given and with links
 followed) is added to that list at start; other folders on it are kept. Checked with Cline 4.1.30.
+
+### SSH access
+
+With `SSH_ENABLE=yes`, the container starts OpenSSH's server at start (`scripts/ssh-start.sh`), so people can
+connect with VS Code's Remote-SSH, `ssh`, `scp`, `sftp` or `rsync`. It's off by default. Reaching the container from
+outside (a port, a tunnel or a private network) is up to whatever runs the container.
+
+- **Only the app user, only with a key.** Passwords, keyboard-interactive sign-in and root are refused. The keys in
+  `SSH_AUTHORIZED_KEYS` are added to the app user's `~/.ssh/authorized_keys` at every start, because the home
+  directory doesn't survive a container restart; keys already in that file are kept.
+- **Host keys are made on first start,** never at build time, so no two containers share them. They're kept in
+  `SSH_HOST_KEY_DIR`; unless that's on storage that survives a restart, new ones are made each time and SSH clients
+  warn that the host has changed.
+- **Sessions get the container's environment variables** (`APP_ROOT`, database settings and the rest), which SSH
+  doesn't pass on by itself, so Drush, Composer and the `devpanel` CLI work as in the editor's terminal. Variables
+  whose values hold a double quote, a backslash or a line break can't be passed and are reported at start.
+- **Forwarding:** local port forwarding (which Remote-SSH needs) and agent forwarding are allowed; remote forwarding,
+  tunnels and X11 are not.
+- A problem with these settings leaves SSH off and is reported in the container's log; the web server still starts.
 
 ---
 

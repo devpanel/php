@@ -58,6 +58,12 @@ chown "${SUDO_USER:-$USER}:" "$CODES_USER_DATA_DIR" "$CODES_USER_DATA_DIR/extens
 # Install any custom packages.
 [ -f "$APP_ROOT/.devpanel/custom_package_installer.sh" ] && /bin/bash "$APP_ROOT/.devpanel/custom_package_installer.sh"  >> /tmp/custom_package_installer.log
 
+# Start the SSH server when asked (SSH_ENABLE=yes; see ssh-start.sh). A problem there
+# leaves SSH off but doesn't stop the web server.
+if [[ "${SSH_ENABLE:-no}" == "yes" ]]; then
+  /bin/bash /scripts/ssh-start.sh || echo "ssh: SSH access is off; see the messages above." >&2
+fi
+
 set -m
 if [[ "$CODES_ENABLE" == "yes" ]]; then
   # Install any user-specified VSCode extensions.
