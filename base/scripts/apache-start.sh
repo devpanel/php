@@ -161,6 +161,10 @@ if [[ "$CODES_ENABLE" == "yes" ]]; then
   #   opening the editor has seen it before, so when that record is missing, it's filled in with
   #   the newest Cline installed. Cline keeps it up to date from then on, so "Cline has been
   #   updated" and the "what's new" banner in its panel still appear as usual.
+  # - Trust the editor's folder in Cline, unless CODES_RESTRICTED_MODE=yes. Cline asks "Do you
+  #   trust the files in this folder?" in place of its chat until a folder is on its own list
+  #   (settings/trusted-workspaces.json in its data folder; checked with Cline 4.1.30), separate
+  #   from VS Code's Workspace Trust. As with Restricted Mode, the question protects nothing here.
   if [[ "${CODES_CLINE_SETUP:-yes}" != "no" ]]; then
     if [ -n "${DP_AI_VIRTUAL_KEY:-}" ]; then
       export LITELLM_API_KEY="${LITELLM_API_KEY:-$DP_AI_VIRTUAL_KEY}"
@@ -183,6 +187,28 @@ if [[ "$CODES_ENABLE" == "yes" ]]; then
       if ($dir === "") {
         $dir = trim((string) getenv("CLINE_DIR"));
         $dir = ($dir === "" ? getenv("HOME") . "/.cline" : $dir) . "/data";
+      }
+      // Cline compares folders exactly (after tidying "..", "." and trailing slashes) without
+      // following links, so the folder is listed as given and, if it differs, with links followed.
+      $folder = (string) getenv("CODES_WORKING_DIR");
+      if ($version !== "" && $folder !== "" && getenv("CODES_RESTRICTED_MODE") !== "yes") {
+        $trustFile = "$dir/settings/trusted-workspaces.json";
+        $trust = new stdClass();
+        if (is_file($trustFile)) {
+          $trust = json_decode(file_get_contents($trustFile));
+        }
+        $list = $trust instanceof stdClass ? ($trust->trustedWorkspaces ?? []) : null;
+        if (!is_array($list) || count(array_filter($list, "is_string")) !== count($list)) {
+          fwrite(STDERR, "code-server: $trustFile is not in the form Cline uses; editor folder not trusted.\n");
+        } else {
+          $add = array_unique(array_filter([rtrim($folder, "/") ?: "/", realpath($folder)]));
+          $missing = array_diff($add, $list);
+          if ($missing) {
+            $trust->trustedWorkspaces = array_values(array_merge($list, $missing));
+            @mkdir(dirname($trustFile), 0700, true);
+            file_put_contents($trustFile, json_encode($trust, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) . "\n");
+          }
+        }
       }
       $file = "$dir/globalState.json";
       $state = new stdClass();
