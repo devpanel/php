@@ -435,3 +435,26 @@ Requested by Darren Oh. The "Detect versions" job took 8 minutes when code-serve
 ## Definition of Done
 - `devpanel/php:8.6-base`, `8.6-secure`, and `8.6-advance` contain an executable `/usr/local/bin/pie` 1.5.5 that runs as `www` and root.
 - Lint matches baselines; 8.6 build and run tests exit 0. No 8.5 or older files changed.
+
+# Task: SSH access to the app container
+
+Requested by Darren Oh. DevPanel decision 0039 (SSH access to app containers) in the DevPanel internal knowledge base.
+
+## Steps
+- [x] Start OpenSSH's server from `apache-start.sh` when `SSH_ENABLE=yes` (all variants; advance runs it under Supervisor).
+- [x] Keys only, app user only; local and agent forwarding allowed, remote forwarding, tunnels and X11 not.
+- [x] Add `SSH_AUTHORIZED_KEYS` to `~/.ssh/authorized_keys` at every start, keeping keys already there.
+- [x] Don't ship host keys: remove them in the build, make them on first start in `SSH_HOST_KEY_DIR`.
+- [x] Give sessions the container's environment (one `SetEnv` line: sshd uses only the first).
+- [x] Tested against OpenSSH 9.6 (Ubuntu 24.04): key sign-in, other keys, root and passwords refused, environment,
+  local forwarding allowed, remote forwarding refused, SFTP, host keys and trusted keys kept on a second start.
+- [x] Add functional checks to `tests/run-dockerfile.sh`; document the settings in `README.md` and `AGENTS.md`.
+- [x] Copilot review: fail closed (stop on any failed step, start only if the settings in effect are these), keep
+  host keys kept in `/etc/ssh` across restarts, and add a missing final line break to `authorized_keys` before adding keys.
+- [ ] CI builds and run tests pass for every version, including bullseye (PHP 7.4 and 8.0, OpenSSH 8.4).
+
+## Definition of Done
+- With `SSH_ENABLE=yes` and a trusted key, the app user can sign in with SSH and sees `APP_ROOT`; with it unset, no SSH
+  server runs.
+- No image contains SSH host keys.
+- Lint and build/run tests pass in CI.
