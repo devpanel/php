@@ -148,10 +148,10 @@ Baseline JSON files in `tests/baselines/` track pre-existing lint violations per
 | `CODES_ENABLE` | `yes` | Enable/disable Code Server |
 | `CODES_APP_NAME` | `DevPanel Editor` | Editor name in the browser tab, login page and window titles |
 | `CODES_LOGIN_TEXT` | _(see README)_ | Login page instructions (code-server 4.102.0+) |
-| `CODES_RESTRICTED_MODE` | `no` | `yes` keeps Restricted Mode |
+| `CODES_RESTRICTED_MODE` | `no` | `yes` keeps Restricted Mode and Cline's folder-trust question |
 | `CODES_SECONDARY_SIDE_BAR` | `hidden` | Whether the right-hand side panel (Chat) starts open |
 | `CODES_TERMINAL_DIR` | _(unset)_ | Folder new terminals start in |
-| `CODES_CLINE_SETUP` | `yes` | Set up Cline to use `DP_AI_VIRTUAL_KEY` when it's set, and hide Cline's welcome message |
+| `CODES_CLINE_SETUP` | `yes` | Set up Cline to use `DP_AI_VIRTUAL_KEY` when it's set, hide Cline's welcome message, and trust the editor's folder in Cline |
 
 The full list of code-server variables is in `README.md`.
 

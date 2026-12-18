@@ -78,11 +78,11 @@ for the browser-based editor.
 | `CODES_USER_DATA_DIR` | `$APP_ROOT/.vscode` | code-server's settings and extensions |
 | `CODES_APP_NAME` | `DevPanel Editor` | Editor name in the browser tab, on the login page and in window titles |
 | `CODES_LOGIN_TEXT` | _Copy the editor password from the page where you opened this editor, and paste it here._ | Login page instructions. Needs code-server 4.102.0 or later; older versions keep their default text |
-| `CODES_RESTRICTED_MODE` | `no` | Set to `yes` to keep VS Code's Restricted Mode (Workspace Trust) |
+| `CODES_RESTRICTED_MODE` | `no` | Set to `yes` to keep VS Code's Restricted Mode (Workspace Trust) and Cline's question about trusting the editor's folder |
 | `CODES_SECONDARY_SIDE_BAR` | `hidden` | Whether the side panel on the right (Chat) starts open: `hidden` or `visible`. Empty leaves VS Code's default. Ignored by code-server versions whose VS Code doesn't have the setting |
 | `CODES_TERMINAL_DIR` | _(unset)_ | Folder new terminals start in. Use it with `CODES_WORKING_DIR` to show one folder in the editor while commands such as `composer` and `drush` run from the app root |
 | `DP_VSCODE_EXTENSIONS` | _(unset)_ | Comma-separated extensions (optionally `id@version`) installed from Open VSX at start |
-| `CODES_CLINE_SETUP` | `yes` | When `DP_AI_VIRTUAL_KEY` is set, sets up Cline to use it, and hides Cline's welcome message (see below). `no` leaves Cline alone |
+| `CODES_CLINE_SETUP` | `yes` | When `DP_AI_VIRTUAL_KEY` is set, sets up Cline to use it, hides Cline's welcome message, and trusts the editor's folder in Cline (see below). `no` leaves Cline alone |
 | `CODES_AI_BASE_URL` | `https://ai.drupalforge.org` | LiteLLM server that `DP_AI_VIRTUAL_KEY` belongs to |
 | `CODES_AI_MODEL` | `openai/gpt-5.6-luna` | Model Cline uses with that key |
 | `CODES_AI_REASONING_EFFORT` | `none` | Reasoning effort Cline asks that model for. Empty leaves the model's default |
@@ -102,6 +102,12 @@ Unless `CODES_CLINE_SETUP=no`, the editor also hides the "Welcome to Cline" mess
 the person opening the editor has seen it before. When Cline's settings have no record of a version it ran before
 (`clineVersion`), the newest installed Cline's version is written there. Cline then keeps it up to date itself, so
 "Cline has been updated" and the "what's new" banner in its panel still appear as usual. Checked with Cline 4.1.30.
+
+Cline also asks "Do you trust the files in this folder?" in place of its chat until a folder is on its own list
+(`~/.cline/data/settings/trusted-workspaces.json`), separately from VS Code's Workspace Trust. Like Restricted Mode, the
+question protects nothing here, because anyone who can open the editor already has a terminal as the app user. Unless
+`CODES_CLINE_SETUP=no` or `CODES_RESTRICTED_MODE=yes`, the editor's folder (`CODES_WORKING_DIR`, as given and with links
+followed) is added to that list at start; other folders on it are kept. Checked with Cline 4.1.30.
 
 ---
 
