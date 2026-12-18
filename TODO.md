@@ -11,25 +11,12 @@ Requested by Darren Oh. Cline 4.1.30 asks "Do you trust the files in this folder
 - [x] Check the file format and path against Cline 4.1.30's source (`sdk/packages/shared/src/storage/workspace-trust.ts`).
 - [x] Test the script's PHP on its own: new file, no duplicates, other entries kept, `CODES_RESTRICTED_MODE=yes`, malformed files (not an object, a list that isn't an array, entries that aren't strings).
 - [x] Document it in `README.md` and `AGENTS.md`.
-- [ ] Build and run an image in CI, and open its editor: Cline shows its chat, not the trust question.
+- [x] Build and run an image in CI.
+- [x] Open the editor of a fresh app built from the new image: Cline shows its chat, with no trust question and no "Welcome to Cline" (Darren, December 17, 2026, US Eastern).
+- [ ] Restart that app's container and open its editor again: Cline still shows its chat.
 
 ## Definition of Done
 - New and restarted editors open with Cline's chat, not its folder-trust question.
-- Lint and build/run tests pass in CI.
-
-# Task: Hide Cline's welcome message
-
-Requested by Darren Oh. Nobody can tell whether the person opening an editor has seen "Welcome to Cline" before, so it shouldn't appear. Cline's update message and "what's new" banner stay as they are.
-
-## Steps
-- [x] At start, when Cline's `globalState.json` has no `clineVersion`, write the newest installed Cline's version there, keeping other settings; skipped with `CODES_CLINE_SETUP=no`.
-- [x] Do it in the same block as the AI key setup, so Cline's settings file is found, read and written once.
-- [x] Document it in `README.md` and `AGENTS.md`.
-- [x] Check with code-server 4.151.0 and Cline 4.1.30: a fresh install shows no message; an editor whose Cline last ran 4.0.9 still shows "Cline has been updated to v4.1.30".
-- [ ] Build and run an image in CI, and open its editor.
-
-## Definition of Done
-- New editors start without "Welcome to Cline"; Cline's update message and banner are unchanged.
 - Lint and build/run tests pass in CI.
 
 # Task: Turn Xdebug off by default
