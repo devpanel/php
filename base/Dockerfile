@@ -115,7 +115,9 @@ ENV WEB_ROOT=$APP_ROOT
 ENV PHP_CUSTOM_INI=$APP_ROOT/php.ini
 ENV PHP_EXT_DIR=/usr/local/etc/php/conf.d
 
-ENV PHP_MEMORY_LIMIT=4096M
+# "auto" fits PHP's memory limit and Apache's workers to the container's memory limit at start
+# (scripts/fit-memory.sh). Set a value to use it instead.
+ENV PHP_MEMORY_LIMIT=auto
 ENV PHP_MAX_EXECUTION_TIME=600
 ENV PHP_MAX_INPUT_TIME=600
 ENV PHP_MAX_INPUT_VARS=3000
@@ -127,7 +129,7 @@ ENV PHP_XDEBUG_MODE=off
 ENV APACHE_START_SERVERS=3
 ENV APACHE_MIN_SPARE=2
 ENV APACHE_MAX_SPARE=5
-ENV APACHE_MAX_WORKERS=12
+ENV APACHE_MAX_WORKERS=auto
 ENV APACHE_MAX_CONN_PER_CHILD=500
 
 ENV SERVER_NAME=default
@@ -397,7 +399,8 @@ RUN wget https://github.com/backdrop-contrib/backdrop-drush-extension/archive/re
 # Override the default MPM prefork config (the base image sets MaxRequestWorkers=150, too high for the available RAM).
 # Limit the number of Apache processes to prevent the container from being OOMKilled.
 # Values come from the APACHE_* environment variables and can be changed in the Deployment without rebuilding.
+# apache-start.sh writes the numbers in at start; "auto" is worked out there, so the test uses 12.
 COPY templates/mpm_prefork.conf /etc/apache2/mods-available/mpm_prefork.conf
-RUN apache2ctl configtest
+RUN APACHE_MAX_WORKERS=12 apache2ctl configtest
 
 CMD ["sudo", "-E", "/bin/bash", "/scripts/apache-start.sh"]

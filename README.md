@@ -61,13 +61,14 @@ for the browser-based editor.
 |---|---|---|
 | `APP_ROOT` | `/var/www/html` | Application root directory |
 | `WEB_ROOT` | `$APP_ROOT` | Document root for Apache |
-| `PHP_MEMORY_LIMIT` | `4096M` | PHP `memory_limit` |
+| `PHP_MEMORY_LIMIT` | `auto` | PHP `memory_limit`. `auto` fits it to the container's memory limit at start (below) |
 | `PHP_MAX_EXECUTION_TIME` | `600` | PHP `max_execution_time` |
 | `PHP_MAX_INPUT_TIME` | `600` | PHP `max_input_time` |
 | `PHP_MAX_INPUT_VARS` | `3000` | PHP `max_input_vars` |
 | `PHP_UPLOAD_MAX_FILESIZE` | `64M` | PHP `upload_max_filesize` |
 | `PHP_POST_MAX_SIZE` | `64M` | PHP `post_max_size` |
 | `PHP_CLEAR_ENV` | `false` | PHP-FPM `clear_env` |
+| `APACHE_MAX_WORKERS` | `auto` | Apache `MaxRequestWorkers`. `auto` fits it to the container's memory limit at start (below). `APACHE_START_SERVERS` (3), `APACHE_MIN_SPARE` (2), `APACHE_MAX_SPARE` (5) and `APACHE_MAX_CONN_PER_CHILD` (500) set the rest of Apache's prefork settings, and are kept within the number of workers |
 | `PHP_XDEBUG_MODE` | `off` | Xdebug `xdebug.mode` (for example `debug`). Xdebug is installed in PHP 8.3 and later |
 | `SERVER_NAME` | `default` | Apache `ServerName` |
 | `GIT_BRANCH` | `master` | Default Git branch |
@@ -108,6 +109,15 @@ Cline also asks "Do you trust the files in this folder?" in place of its chat un
 question protects nothing here, because anyone who can open the editor already has a terminal as the app user. Unless
 `CODES_CLINE_SETUP=no` or `CODES_RESTRICTED_MODE=yes`, the editor's folder (`CODES_WORKING_DIR`, as given and with links
 followed) is added to that list at start; other folders on it are kept. Checked with Cline 4.1.30.
+
+### Memory
+
+With `PHP_MEMORY_LIMIT` and `APACHE_MAX_WORKERS` at `auto`, the start script reads the container's memory limit
+and fits both to it, so a few heavy requests don't get the container killed. It sets aside 64 MiB for Apache, plus
+384 MiB when code-server runs. PHP's memory limit is half of what's left (128M to 4096M). Apache gets one worker for
+that request plus one for every 128 MiB of the other half (2 to 12). Without a memory limit, they're 4096M and 12, as
+before. A value that's set is used as it is. For example, with a 1 GiB limit and code-server off, PHP's memory limit
+is 480M and Apache has 4 workers; with a 2 GiB limit and code-server on, 800M and 7.
 
 ---
 

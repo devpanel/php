@@ -146,6 +146,25 @@ assert_file_exists() {
   fi
 }
 
+# assert_fit <image> <expected> <description> <docker run options...>
+# Work out PHP's memory limit and Apache's workers the way apache-start.sh does, in a container
+# started with the given options; fail unless they're "<memory_limit> <workers>".
+assert_fit() {
+  local image="$1" expected="$2" desc="$3"; shift 3
+  local output
+  # shellcheck disable=SC2016
+  if output="$(docker run --rm "$@" --entrypoint bash "$image" -c \
+    '. /scripts/fit-memory.sh && fit_memory_defaults >/dev/null && echo "$PHP_MEMORY_LIMIT $APACHE_MAX_WORKERS"' 2>&1)"; then
+    if [[ "$output" == "$expected" ]]; then
+      ok "$desc"
+    else
+      err "$desc — expected '$expected', got: $output"
+    fi
+  else
+    err "$desc — command failed: $output"
+  fi
+}
+
 # ---------------------------------------------------------------------------
 # Test suites per variant
 # ---------------------------------------------------------------------------
@@ -204,6 +223,33 @@ test_base() {
       sudo pie --version
     assert_contains "$image" "Loaded PIE extensions" "pie show lists installed extensions" \
       pie show
+  fi
+
+  # PHP's memory limit and Apache's workers fit the container's memory limit.
+  assert_fit "$image" "4096M 12" "no memory limit: memory_limit 4096M, 12 workers"
+  assert_fit "$image" "480M 4" "1 GiB, no editor: memory_limit 480M, 4 workers" \
+    --memory=1g -e CODES_ENABLE=no
+  assert_fit "$image" "288M 3" "1 GiB with the editor: memory_limit 288M, 3 workers" \
+    --memory=1g -e CODES_ENABLE=yes
+  assert_fit "$image" "256M 6" "values that are set are kept" \
+    --memory=1g -e PHP_MEMORY_LIMIT=256M -e APACHE_MAX_WORKERS=6
+
+  # At start, the fitted values reach PHP and Apache's prefork settings.
+  local started
+  # shellcheck disable=SC2016
+  if started="$(docker run --rm --memory=1g -e CODES_ENABLE=no --entrypoint bash "$image" -c '
+      sudo -E bash /scripts/apache-start.sh >/dev/null 2>&1 &
+      sleep 5
+      printf "memory_limit=%s MaxRequestWorkers=%s\n" \
+        "$(php -r "echo ini_get(\"memory_limit\");")" \
+        "$(awk "/MaxRequestWorkers/ { print \$2 }" /etc/apache2/mods-available/mpm_prefork.conf)"' 2>&1)"; then
+    if [[ "$started" == *"memory_limit=480M MaxRequestWorkers=4"* ]]; then
+      ok "apache-start.sh writes the fitted values"
+    else
+      err "apache-start.sh writes the fitted values — got: $started"
+    fi
+  else
+    err "apache-start.sh writes the fitted values — command failed: $started"
   fi
 
   # Verify no PHP extension .so has unresolved shared-library dependencies.
