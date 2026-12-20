@@ -12,6 +12,8 @@
 #   Several heavy requests at once still can; production apps should set both values (README).
 # - Apache gets one worker for that request plus one for every 128 MiB of the other half,
 #   2 to 12 workers. 128 MiB is a typical busy worker; workers that use less leave room spare.
+# - A memory_limit in the custom php.ini (PHP_CUSTOM_INI) wins over PHP_MEMORY_LIMIT, because that
+#   file is read last, so the workers are worked out from it when it's there.
 # The reserve and the 128 MiB are estimates. To tune them, measure the app's memory, then set
 # PHP_MEMORY_LIMIT and APACHE_MAX_WORKERS.
 
@@ -75,13 +77,29 @@ _fit_php_mib() {
   local v="$1" n unit
   [ "$v" = -1 ] && { echo unlimited; return 0; }
   [[ "$v" =~ ^([0-9]+)([KkMmGg]?)$ ]] || return 1
-  n="${BASH_REMATCH[1]}"; unit="${BASH_REMATCH[2]}"
+  # Base 10, so a value such as 0512M isn't read as octal.
+  n=$(( 10#${BASH_REMATCH[1]} )); unit="${BASH_REMATCH[2]}"
   case "$unit" in
     K|k) echo $(( n / 1024 )) ;;
     M|m) echo "$n" ;;
     G|g) echo $(( n * 1024 )) ;;
     *) echo $(( n / 1048576 )) ;;
   esac
+}
+
+# Print the memory_limit set in a php.ini file (the last one, as PHP reads it), or return 1 when
+# the file can't be read or doesn't set one.
+_fit_ini_memory_limit() {
+  local file="$1" v
+  [ -n "$file" ] && [ -r "$file" ] || return 1
+  v="$(awk '
+    { sub(/[;#].*/, "") }
+    /^[[:space:]]*memory_limit[[:space:]]*=/ {
+      sub(/^[^=]*=[[:space:]]*/, ""); sub(/[[:space:]]+$/, ""); gsub(/^["\047]|["\047]$/, ""); v = $0
+    }
+    END { if (v != "") print v }' "$file" 2>/dev/null)"
+  [ -n "$v" ] || return 1
+  echo "$v"
 }
 
 # _fit_clamp <value> <min> <max>
@@ -99,6 +117,9 @@ fit_memory_defaults() {
   local limit reserve budget php=4096 workers=12 source="no container memory limit"
   [ -n "${PHP_MEMORY_LIMIT:-}" ] || PHP_MEMORY_LIMIT=auto
   [ -n "${APACHE_MAX_WORKERS:-}" ] || APACHE_MAX_WORKERS=auto
+  # Numbers below are read in base 10 (10#), so a value such as 08 isn't taken for octal.
+  local custom_limit=""
+  custom_limit="$(_fit_ini_memory_limit "${PHP_CUSTOM_INI:-}")" || custom_limit=""
 
   if [ "$PHP_MEMORY_LIMIT" = auto ] || [ "$APACHE_MAX_WORKERS" = auto ]; then
     if limit="$(_fit_memory_limit_mib "${1:-}" "${2:-}" "${3:-}")"; then
@@ -109,13 +130,16 @@ fit_memory_defaults() {
       # PHP's memory limit: half the budget, or less when the workers are set and need room.
       php="$(_fit_clamp $(( budget / 2 )) 128 4096)"
       if [ "$PHP_MEMORY_LIMIT" = auto ] && [[ "$APACHE_MAX_WORKERS" =~ ^[0-9]+$ ]]; then
-        local room=$(( budget - (APACHE_MAX_WORKERS - 1) * 128 ))
+        local room=$(( budget - (10#$APACHE_MAX_WORKERS - 1) * 128 ))
         (( room < php )) && php="$(_fit_clamp "$room" 128 4096)"
       fi
       # Workers: one for a request at PHP's memory limit, whether worked out or set, plus one
       # for every 128 MiB left. With no PHP limit (-1), one for every 128 MiB of the budget.
+      # The limit that applies is the custom php.ini's, then PHP_MEMORY_LIMIT's.
       local php_mib="$php"
-      if [ "$PHP_MEMORY_LIMIT" != auto ]; then
+      if [ -n "$custom_limit" ]; then
+        php_mib="$(_fit_php_mib "$custom_limit")" || php_mib="$php"
+      elif [ "$PHP_MEMORY_LIMIT" != auto ]; then
         php_mib="$(_fit_php_mib "$PHP_MEMORY_LIMIT")" || php_mib="$php"
       fi
       if [ "$php_mib" = unlimited ]; then
@@ -125,7 +149,11 @@ fit_memory_defaults() {
       fi
       source="container memory limit ${limit} MiB"
     fi
-    if [ "$PHP_MEMORY_LIMIT" = auto ]; then
+    if [ "$PHP_MEMORY_LIMIT" = auto ] && [ -n "$custom_limit" ]; then
+      # The custom php.ini sets it; report that value, which is the one PHP uses.
+      PHP_MEMORY_LIMIT="$custom_limit"
+      echo "fit-memory: PHP memory_limit ${PHP_MEMORY_LIMIT} (from ${PHP_CUSTOM_INI})"
+    elif [ "$PHP_MEMORY_LIMIT" = auto ]; then
       PHP_MEMORY_LIMIT="${php}M"
       echo "fit-memory: PHP memory_limit ${PHP_MEMORY_LIMIT} (${source})"
     fi
@@ -138,10 +166,10 @@ fit_memory_defaults() {
 
   # Apache's other prefork numbers can't be more than its workers.
   if [[ "$APACHE_MAX_WORKERS" =~ ^[0-9]+$ ]]; then
-    local w="$APACHE_MAX_WORKERS"
-    [[ "${APACHE_START_SERVERS:-}" =~ ^[0-9]+$ ]] && (( APACHE_START_SERVERS > w )) && APACHE_START_SERVERS="$w"
-    [[ "${APACHE_MAX_SPARE:-}" =~ ^[0-9]+$ ]] && (( APACHE_MAX_SPARE > w )) && APACHE_MAX_SPARE="$w"
-    if [[ "${APACHE_MIN_SPARE:-}" =~ ^[0-9]+$ ]] && (( APACHE_MIN_SPARE >= w )); then
+    local w=$(( 10#$APACHE_MAX_WORKERS ))
+    [[ "${APACHE_START_SERVERS:-}" =~ ^[0-9]+$ ]] && (( 10#$APACHE_START_SERVERS > w )) && APACHE_START_SERVERS="$w"
+    [[ "${APACHE_MAX_SPARE:-}" =~ ^[0-9]+$ ]] && (( 10#$APACHE_MAX_SPARE > w )) && APACHE_MAX_SPARE="$w"
+    if [[ "${APACHE_MIN_SPARE:-}" =~ ^[0-9]+$ ]] && (( 10#$APACHE_MIN_SPARE >= w )); then
       APACHE_MIN_SPARE=$(( w > 1 ? w - 1 : 1 ))
     fi
     export APACHE_START_SERVERS APACHE_MIN_SPARE APACHE_MAX_SPARE

@@ -120,7 +120,9 @@ for that request plus one for every 128 MiB of the other half (2 to 12). Without
 workers; with a 2 GiB limit and code-server on, 800M and 7.
 
 A value that's set is used as it is, and the other is worked out to fit with it: a memory limit that's set counts as
-the one heavy request, and a number of workers that's set leaves room for them.
+the one heavy request, and a number of workers that's set leaves room for them. A `memory_limit` in the custom
+php.ini (`PHP_CUSTOM_INI`) wins over `PHP_MEMORY_LIMIT`, because PHP reads that file last, so the workers are worked
+out from it when it sets one.
 
 `auto` protects against one heavy request at a time, not several. Several heavy requests at once can still use more
 memory than the container has, and the container is then restarted. That's a fair trade for development copies, where

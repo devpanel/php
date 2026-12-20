@@ -237,6 +237,15 @@ test_base() {
     --memory=1g -e CODES_ENABLE=no -e PHP_MEMORY_LIMIT=768M
   assert_fit "$image" "480M 4" "1 GiB in the host's cgroup namespace: memory_limit 480M, 4 workers" \
     --memory=1g --cgroupns=host -e CODES_ENABLE=no
+  local custom_ini
+  custom_ini="$(mktemp)"
+  printf 'memory_limit = "768M"\n' > "$custom_ini"
+  chmod 644 "$custom_ini"
+  assert_fit "$image" "768M 2" "1 GiB, memory_limit 768M in the custom php.ini: 2 workers" \
+    --memory=1g -e CODES_ENABLE=no -e PHP_CUSTOM_INI=/tmp/custom.ini -v "$custom_ini:/tmp/custom.ini:ro"
+  rm -f "$custom_ini"
+  assert_fit "$image" "128M 08" "1 GiB, 08 workers: read as 8, not octal" \
+    --memory=1g -e CODES_ENABLE=no -e APACHE_MAX_WORKERS=08
 
   # At start, the fitted values reach PHP and Apache's prefork settings, Apache accepts them and answers requests.
   local started
