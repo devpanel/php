@@ -67,7 +67,6 @@ for the browser-based editor.
 | `PHP_MAX_INPUT_VARS` | `3000` | PHP `max_input_vars` |
 | `PHP_UPLOAD_MAX_FILESIZE` | `64M` | PHP `upload_max_filesize` |
 | `PHP_POST_MAX_SIZE` | `64M` | PHP `post_max_size` |
-| `PHP_CLEAR_ENV` | `false` | PHP-FPM `clear_env` |
 | `PHP_XDEBUG_MODE` | `off` | Xdebug `xdebug.mode` (for example `debug`). Xdebug is installed in PHP 8.3 and later |
 | `SERVER_NAME` | `default` | Apache `ServerName` |
 | `GIT_BRANCH` | `master` | Default Git branch |

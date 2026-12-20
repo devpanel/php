@@ -2,6 +2,23 @@
 
 Use this file to track work that needs to be done. Lint scripts automatically append baseline-cleanup entries here when all violations for a linter reach zero.
 
+# Task: Let Supervisor restart Apache, and drop PHP_CLEAR_ENV
+
+Requested by Darren Oh. In the advance image, `supervisorctl restart apache2` stopped only the start-up script: Apache and code-server have process groups of their own (job control), so they kept running with their old environment, the new Apache couldn't bind its port, and Supervisor marked the program FATAL. `PHP_CLEAR_ENV` writes `clear_env`, a PHP-FPM pool setting that does nothing with mod_php.
+
+## Steps
+- [x] Keep job control, because Apache signals its whole process group when it reloads or stops: without it, `apachectl graceful-stop` ended the container.
+- [x] Run Apache and code-server in the background, wait for them, and pass TERM or INT on to both, so stopping the script stops them.
+- [x] Remove `PHP_CLEAR_ENV` from `base/Dockerfile`, `base/scripts/apache-start.sh`, `base/templates/php.ini` and `README.md`.
+- [x] Check with `devpanel/php:8.3-advance` and the changed files mounted: `supervisorctl restart apache2` starts Apache again with values from `/etc/apache2/envvars`, the app's own variables kept, code-server back, nothing left over; run as the base image does, `apachectl graceful`, `graceful-stop` and a new `apachectl start` work, the container survives code-server exiting, and `CODES_ENABLE=no` serves the site.
+- [x] Shell lint matches the baseline.
+- [ ] CI build and run tests pass.
+
+## Definition of Done
+- In the advance image, `sudo supervisorctl restart apache2` restarts Apache and code-server with a new environment and leaves no old processes.
+- The base and secure images behave as before.
+- No image sets or reads `PHP_CLEAR_ENV`.
+
 # Task: Turn Xdebug off by default
 
 Requested by Darren Oh.
