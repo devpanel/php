@@ -116,7 +116,8 @@ With `PHP_MEMORY_LIMIT` and `APACHE_MAX_WORKERS` at `auto`, the start script rea
 and fits both to it, so a few heavy requests don't get the container killed. It sets aside 64 MiB for Apache, plus
 384 MiB when code-server runs. PHP's memory limit is half of what's left (128M to 4096M). Apache gets one worker for
 that request plus one for every 128 MiB of the other half (2 to 12). Without a memory limit, they're 4096M and 12, as
-before. A value that's set is used as it is. For example, with a 1 GiB limit and code-server off, PHP's memory limit
+before. A value that's set is used as it is, and the other is worked out to fit with it: a memory limit that's set
+counts as the one heavy request, and a number of workers that's set leaves room for them. For example, with a 1 GiB limit and code-server off, PHP's memory limit
 is 480M and Apache has 4 workers; with a 2 GiB limit and code-server on, 800M and 7.
 
 ---

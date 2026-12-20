@@ -233,6 +233,8 @@ test_base() {
     --memory=1g -e CODES_ENABLE=yes
   assert_fit "$image" "256M 6" "values that are set are kept" \
     --memory=1g -e PHP_MEMORY_LIMIT=256M -e APACHE_MAX_WORKERS=6
+  assert_fit "$image" "768M 2" "1 GiB, memory_limit set to 768M: 2 workers" \
+    --memory=1g -e CODES_ENABLE=no -e PHP_MEMORY_LIMIT=768M
   assert_fit "$image" "480M 4" "1 GiB in the host's cgroup namespace: memory_limit 480M, 4 workers" \
     --memory=1g --cgroupns=host -e CODES_ENABLE=no
 

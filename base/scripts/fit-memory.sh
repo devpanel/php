@@ -20,7 +20,8 @@
 # shares the host's cgroup namespace (for example docker run --cgroupns=host), where
 # /sys/fs/cgroup is the host's root rather than the container's own cgroup.
 _fit_memory_limit_mib() {
-  local root="${1:-/sys/fs/cgroup}" proc="${2:-/proc/self/cgroup}" path dir file max host_kib
+  local root="${1:-/sys/fs/cgroup}" proc="${2:-/proc/self/cgroup}" mountinfo="${3:-/proc/self/mountinfo}"
+  local path dir file max host_kib mount_root
   local min=""
   if [ -e "$root/cgroup.controllers" ]; then
     # cgroup v2: the line "0::<path>"; memory.max holds bytes, or "max" for no limit.
@@ -34,6 +35,16 @@ _fit_memory_limit_mib() {
     file=memory.limit_in_bytes
   else
     return 1
+  fi
+  # /proc/self/cgroup gives the path from the top of the hierarchy, but the mount may hold
+  # only part of it (its root, the fourth field of /proc/self/mountinfo). Make the path
+  # relative to what's mounted.
+  mount_root="$(awk -v mp="$dir" '$5 == mp { print $4; exit }' "$mountinfo" 2>/dev/null)"
+  if [ -n "$mount_root" ] && [ "$mount_root" != / ]; then
+    case "$path" in
+      "$mount_root") path=/ ;;
+      "$mount_root"/*) path="${path#"$mount_root"}" ;;
+    esac
   fi
   # Look at the process's cgroup, then each cgroup above it, then the mounted root. A path
   # that isn't under the mount (as in a private namespace on cgroup v1) is simply skipped.
@@ -57,6 +68,21 @@ _fit_memory_limit_mib() {
   echo $(( min / 1048576 ))
 }
 
+# Print a PHP memory_limit value (bytes, or a number with K, M or G) in MiB, or "unlimited"
+# for -1. Return 1 when it can't be read.
+_fit_php_mib() {
+  local v="$1" n unit
+  [ "$v" = -1 ] && { echo unlimited; return 0; }
+  [[ "$v" =~ ^([0-9]+)([KkMmGg]?)$ ]] || return 1
+  n="${BASH_REMATCH[1]}"; unit="${BASH_REMATCH[2]}"
+  case "$unit" in
+    K|k) echo $(( n / 1024 )) ;;
+    M|m) echo "$n" ;;
+    G|g) echo $(( n * 1024 )) ;;
+    *) echo $(( n / 1048576 )) ;;
+  esac
+}
+
 # _fit_clamp <value> <min> <max>
 _fit_clamp() {
   local v="$1"
@@ -65,7 +91,7 @@ _fit_clamp() {
   echo "$v"
 }
 
-# fit_memory_defaults [cgroup root] [cgroup file of the process]
+# fit_memory_defaults [cgroup root] [cgroup file of the process] [mountinfo file]
 # Exports PHP_MEMORY_LIMIT and APACHE_MAX_WORKERS where they're "auto", and keeps Apache's
 # StartServers, MinSpareServers and MaxSpareServers within the number of workers.
 fit_memory_defaults() {
@@ -74,13 +100,28 @@ fit_memory_defaults() {
   [ -n "${APACHE_MAX_WORKERS:-}" ] || APACHE_MAX_WORKERS=auto
 
   if [ "$PHP_MEMORY_LIMIT" = auto ] || [ "$APACHE_MAX_WORKERS" = auto ]; then
-    if limit="$(_fit_memory_limit_mib "${1:-}" "${2:-}")"; then
+    if limit="$(_fit_memory_limit_mib "${1:-}" "${2:-}" "${3:-}")"; then
       reserve=64
       [ "${CODES_ENABLE:-yes}" = yes ] && reserve=$(( reserve + 384 ))
       budget=$(( limit - reserve ))
       (( budget < 128 )) && budget=128
+      # PHP's memory limit: half the budget, or less when the workers are set and need room.
       php="$(_fit_clamp $(( budget / 2 )) 128 4096)"
-      workers="$(_fit_clamp $(( 1 + (budget - php) / 128 )) 2 12)"
+      if [ "$PHP_MEMORY_LIMIT" = auto ] && [[ "$APACHE_MAX_WORKERS" =~ ^[0-9]+$ ]]; then
+        local room=$(( budget - (APACHE_MAX_WORKERS - 1) * 128 ))
+        (( room < php )) && php="$(_fit_clamp "$room" 128 4096)"
+      fi
+      # Workers: one for a request at PHP's memory limit, whether worked out or set, plus one
+      # for every 128 MiB left. With no PHP limit (-1), one for every 128 MiB of the budget.
+      local php_mib="$php"
+      if [ "$PHP_MEMORY_LIMIT" != auto ]; then
+        php_mib="$(_fit_php_mib "$PHP_MEMORY_LIMIT")" || php_mib="$php"
+      fi
+      if [ "$php_mib" = unlimited ]; then
+        workers="$(_fit_clamp $(( budget / 128 )) 2 12)"
+      else
+        workers="$(_fit_clamp $(( 1 + (budget - php_mib) / 128 )) 2 12)"
+      fi
       source="container memory limit ${limit} MiB"
     fi
     if [ "$PHP_MEMORY_LIMIT" = auto ]; then
