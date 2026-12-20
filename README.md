@@ -113,12 +113,29 @@ followed) is added to that list at start; other folders on it are kept. Checked 
 ### Memory
 
 With `PHP_MEMORY_LIMIT` and `APACHE_MAX_WORKERS` at `auto`, the start script reads the container's memory limit
-and fits both to it, so a few heavy requests don't get the container killed. It sets aside 64 MiB for Apache, plus
-384 MiB when code-server runs. PHP's memory limit is half of what's left (128M to 4096M). Apache gets one worker for
-that request plus one for every 128 MiB of the other half (2 to 12). Without a memory limit, they're 4096M and 12, as
-before. A value that's set is used as it is, and the other is worked out to fit with it: a memory limit that's set
-counts as the one heavy request, and a number of workers that's set leaves room for them. For example, with a 1 GiB limit and code-server off, PHP's memory limit
-is 480M and Apache has 4 workers; with a 2 GiB limit and code-server on, 800M and 7.
+and fits both to it, so that one heavy request doesn't get the container killed. It sets aside 64 MiB for Apache,
+plus 384 MiB when code-server runs. PHP's memory limit is half of what's left (128M to 4096M). Apache gets one worker
+for that request plus one for every 128 MiB of the other half (2 to 12). Without a memory limit, they're 4096M and
+12, as before. For example, with a 1 GiB limit and code-server off, PHP's memory limit is 480M and Apache has 4
+workers; with a 2 GiB limit and code-server on, 800M and 7.
+
+A value that's set is used as it is, and the other is worked out to fit with it: a memory limit that's set counts as
+the one heavy request, and a number of workers that's set leaves room for them.
+
+`auto` protects against one heavy request at a time, not several. Several heavy requests at once can still use more
+memory than the container has, and the container is then restarted. That's a fair trade for development copies, where
+a low memory limit would break imports and updates more often than several heavy requests would arrive together.
+
+**Production apps should set their own values.** Measure the app's memory when it's busy, then set both variables so
+that they fit the container's memory limit:
+
+- **To survive any mix of requests:** the number of workers times PHP's memory limit, plus 64 MiB (and 384 MiB if
+  code-server runs), must fit in the container's memory limit. For example, 2 GiB with code-server off:
+  `PHP_MEMORY_LIMIT=256M` and `APACHE_MAX_WORKERS=7`.
+- **If that leaves too few workers:** set PHP's memory limit to what the app's heaviest page really needs, and the
+  workers so that one request at that limit, plus the others at what a busy worker really uses, fits. That's the
+  rule `auto` follows, with measurements in place of its estimates.
+- Leave code-server off in production (`CODES_ENABLE=no`), so its memory goes to PHP.
 
 ---
 

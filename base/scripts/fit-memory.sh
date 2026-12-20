@@ -9,6 +9,7 @@
 #   requests: 64 MiB for Apache itself, plus 384 MiB when code-server runs (CODES_ENABLE=yes).
 #   What's left is the budget, at least 128 MiB.
 # - PHP's memory limit is half the budget (128M to 4096M), so one heavy request can't use it all.
+#   Several heavy requests at once still can; production apps should set both values (README).
 # - Apache gets one worker for that request plus one for every 128 MiB of the other half,
 #   2 to 12 workers. 128 MiB is a typical busy worker; workers that use less leave room spare.
 # The reserve and the 128 MiB are estimates. To tune them, measure the app's memory, then set
