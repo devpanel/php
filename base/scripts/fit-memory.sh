@@ -15,24 +15,46 @@
 # PHP_MEMORY_LIMIT and APACHE_MAX_WORKERS.
 
 # Print the container's memory limit in MiB, or return 1 when it has none.
+# The limit is the smallest one on the process's own cgroup or any cgroup above it. The
+# process's cgroup comes from /proc/self/cgroup, so this also works when the container
+# shares the host's cgroup namespace (for example docker run --cgroupns=host), where
+# /sys/fs/cgroup is the host's root rather than the container's own cgroup.
 _fit_memory_limit_mib() {
-  local root="${1:-/sys/fs/cgroup}" max host_kib
-  if [ -r "$root/memory.max" ]; then
-    # cgroup v2: a number of bytes, or "max" for no limit.
-    max="$(cat "$root/memory.max")"
-  elif [ -r "$root/memory/memory.limit_in_bytes" ]; then
-    # cgroup v1: a number of bytes; a huge number means no limit.
-    max="$(cat "$root/memory/memory.limit_in_bytes")"
+  local root="${1:-/sys/fs/cgroup}" proc="${2:-/proc/self/cgroup}" path dir file max host_kib
+  local min=""
+  if [ -e "$root/cgroup.controllers" ]; then
+    # cgroup v2: the line "0::<path>"; memory.max holds bytes, or "max" for no limit.
+    path="$(awk -F: '$1 == "0" { print $3; exit }' "$proc" 2>/dev/null)"
+    dir="$root"
+    file=memory.max
+  elif [ -d "$root/memory" ]; then
+    # cgroup v1: the memory controller's line; a huge number means no limit.
+    path="$(awk -F: '$2 ~ /(^|,)memory(,|$)/ { print $3; exit }' "$proc" 2>/dev/null)"
+    dir="$root/memory"
+    file=memory.limit_in_bytes
   else
     return 1
   fi
-  [[ "$max" =~ ^[0-9]+$ ]] || return 1
+  # Look at the process's cgroup, then each cgroup above it, then the mounted root. A path
+  # that isn't under the mount (as in a private namespace on cgroup v1) is simply skipped.
+  path="${path%/}"
+  while :; do
+    if [ -r "$dir$path/$file" ]; then
+      max="$(cat "$dir$path/$file")"
+      if [[ "$max" =~ ^[0-9]+$ ]] && { [ -z "$min" ] || (( max < min )); }; then
+        min="$max"
+      fi
+    fi
+    [ -z "$path" ] && break
+    path="${path%/*}"
+  done
+  [ -n "$min" ] || return 1
   # A limit at or above the host's memory is no limit.
   host_kib="$(awk '/^MemTotal:/ { print $2 }' /proc/meminfo 2>/dev/null)"
-  if [[ "$host_kib" =~ ^[0-9]+$ ]] && (( max / 1024 >= host_kib )); then
+  if [[ "$host_kib" =~ ^[0-9]+$ ]] && (( min / 1024 >= host_kib )); then
     return 1
   fi
-  echo $(( max / 1048576 ))
+  echo $(( min / 1048576 ))
 }
 
 # _fit_clamp <value> <min> <max>
@@ -43,7 +65,7 @@ _fit_clamp() {
   echo "$v"
 }
 
-# fit_memory_defaults [cgroup root]
+# fit_memory_defaults [cgroup root] [cgroup file of the process]
 # Exports PHP_MEMORY_LIMIT and APACHE_MAX_WORKERS where they're "auto", and keeps Apache's
 # StartServers, MinSpareServers and MaxSpareServers within the number of workers.
 fit_memory_defaults() {
@@ -52,7 +74,7 @@ fit_memory_defaults() {
   [ -n "${APACHE_MAX_WORKERS:-}" ] || APACHE_MAX_WORKERS=auto
 
   if [ "$PHP_MEMORY_LIMIT" = auto ] || [ "$APACHE_MAX_WORKERS" = auto ]; then
-    if limit="$(_fit_memory_limit_mib "${1:-}")"; then
+    if limit="$(_fit_memory_limit_mib "${1:-}" "${2:-}")"; then
       reserve=64
       [ "${CODES_ENABLE:-yes}" = yes ] && reserve=$(( reserve + 384 ))
       budget=$(( limit - reserve ))

@@ -233,8 +233,10 @@ test_base() {
     --memory=1g -e CODES_ENABLE=yes
   assert_fit "$image" "256M 6" "values that are set are kept" \
     --memory=1g -e PHP_MEMORY_LIMIT=256M -e APACHE_MAX_WORKERS=6
+  assert_fit "$image" "480M 4" "1 GiB in the host's cgroup namespace: memory_limit 480M, 4 workers" \
+    --memory=1g --cgroupns=host -e CODES_ENABLE=no
 
-  # At start, the fitted values reach PHP and Apache's prefork settings.
+  # At start, the fitted values reach PHP and Apache's prefork settings, Apache accepts them and answers requests.
   local started
   # shellcheck disable=SC2016
   if started="$(docker run --rm --memory=1g -e CODES_ENABLE=no --entrypoint bash "$image" -c '
@@ -242,8 +244,11 @@ test_base() {
       sleep 5
       printf "memory_limit=%s MaxRequestWorkers=%s\n" \
         "$(php -r "echo ini_get(\"memory_limit\");")" \
-        "$(awk "/MaxRequestWorkers/ { print \$2 }" /etc/apache2/mods-available/mpm_prefork.conf)"' 2>&1)"; then
-    if [[ "$started" == *"memory_limit=480M MaxRequestWorkers=4"* ]]; then
+        "$(awk "/MaxRequestWorkers/ { print \$2 }" /etc/apache2/mods-available/mpm_prefork.conf)"
+      sudo -E apache2ctl configtest 2>&1 | tail -n 1
+      curl -s -o /dev/null -w "HTTP %{http_code}\n" http://localhost/' 2>&1)"; then
+    if [[ "$started" == *"memory_limit=480M MaxRequestWorkers=4"* && "$started" == *"Syntax OK"* \
+      && "$started" =~ HTTP\ [1-5][0-9][0-9] ]]; then
       ok "apache-start.sh writes the fitted values"
     else
       err "apache-start.sh writes the fitted values — got: $started"
