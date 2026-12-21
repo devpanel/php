@@ -87,18 +87,22 @@ _fit_php_mib() {
   esac
 }
 
-# Print the memory_limit set in a php.ini file (the last one, as PHP reads it), or return 1 when
-# the file can't be read or doesn't set one.
+# Print the memory_limit a php.ini file sets, as PHP reads it, or return 1 when the file can't be
+# read, doesn't set one, or sets one that isn't a size. PHP's own INI parser reads the file, so
+# ${VARIABLE} references, constants, quotes and comments work as they do when the site runs.
+# php -n loads no ini files, so the file being read can't change PHP's own limits.
 _fit_ini_memory_limit() {
   local file="$1" v
   [ -n "$file" ] && [ -r "$file" ] || return 1
-  v="$(awk '
-    { sub(/[;#].*/, "") }
-    /^[[:space:]]*memory_limit[[:space:]]*=/ {
-      sub(/^[^=]*=[[:space:]]*/, ""); sub(/[[:space:]]+$/, ""); gsub(/^["\047]|["\047]$/, ""); v = $0
-    }
-    END { if (v != "") print v }' "$file" 2>/dev/null)"
-  [ -n "$v" ] || return 1
+  command -v php >/dev/null 2>&1 || return 1
+  # The $ signs are PHP's.
+  # shellcheck disable=SC2016
+  v="$(php -n -r '
+    $ini = @parse_ini_file($argv[1]);
+    if (is_array($ini) && isset($ini["memory_limit"]) && is_scalar($ini["memory_limit"])) {
+      echo $ini["memory_limit"];
+    }' "$file" 2>/dev/null)"
+  [ -n "$v" ] && _fit_php_mib "$v" >/dev/null || return 1
   echo "$v"
 }
 
