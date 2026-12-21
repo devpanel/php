@@ -10,9 +10,6 @@ cp /templates/000-default.conf /etc/apache2/sites-enabled/000-default.conf
 cp /templates/php.ini "${PHP_EXT_DIR}/zz-www.ini"
 
 # Substitute in php.ini values.
-if [ -n "${PHP_CLEAR_ENV:-}" ]; then
-  _v=$(_escape_sed "${PHP_CLEAR_ENV}"); sed -i "s|{{PHP_CLEAR_ENV}}|${_v}|" "${PHP_EXT_DIR}/zz-www.ini"
-fi
 if [ -n "${PHP_MEMORY_LIMIT:-}" ]; then
   _v=$(_escape_sed "${PHP_MEMORY_LIMIT}"); sed -i "s|{{PHP_MEMORY_LIMIT}}|${_v}|" "${PHP_EXT_DIR}/zz-www.ini"
 fi
@@ -58,7 +55,38 @@ chown "${SUDO_USER:-$USER}:" "$CODES_USER_DATA_DIR" "$CODES_USER_DATA_DIR/extens
 # Install any custom packages.
 [ -f "$APP_ROOT/.devpanel/custom_package_installer.sh" ] && /bin/bash "$APP_ROOT/.devpanel/custom_package_installer.sh"  >> /tmp/custom_package_installer.log
 
+# Job control gives Apache a process group of its own. Apache signals its whole group when it
+# reloads or stops, so it must not share one with this script or code-server.
 set -m
+
+# Apache and code-server run in the background and this script waits for them, so a TERM or INT
+# signal (Supervisor's stop in the advance image, or the container stopping) can be passed on to
+# them. Without this, stopping the script would leave them running.
+# Apache may have been stopped and started again by hand (apachectl), so the one running isn't
+# always this script's child: it's also stopped through its PID file, and waited for, so that it
+# releases its port before a new one starts.
+_pids=()
+_stop() {
+  trap - TERM INT
+  local _pid_file _apache_running _targets
+  # shellcheck source=/dev/null
+  _pid_file=$(. /etc/apache2/envvars >/dev/null 2>&1; echo "${APACHE_PID_FILE:-/var/run/apache2/apache2.pid}")
+  _apache_running=$(cat "$_pid_file" 2>/dev/null)
+  _targets=("${_pids[@]}")
+  [ -n "$_apache_running" ] && _targets+=("$_apache_running")
+  kill -TERM "${_targets[@]}" 2>/dev/null
+  wait "${_pids[@]}" 2>/dev/null
+  # Wait up to 10 seconds for an Apache that isn't this script's child.
+  for _ in $(seq 1 50); do
+    if [ -z "$_apache_running" ] || ! kill -0 "$_apache_running" 2>/dev/null; then
+      break
+    fi
+    sleep 0.2
+  done
+  exit 143
+}
+trap _stop TERM INT
+
 if [[ "$CODES_ENABLE" == "yes" ]]; then
   # Install any user-specified VSCode extensions.
   if [ -n "${DP_VSCODE_EXTENSIONS:-}" ]; then
@@ -254,13 +282,20 @@ if [[ "$CODES_ENABLE" == "yes" ]]; then
     ' "$CODES_USER_DATA_DIR/extensions"
   fi
 
-  # Start the primary process and put it in the background.
+  # Start the primary process.
   apache2-foreground &
-  # Start the helper process.
-  sudo -u "${SUDO_USER:-$USER}" -E -- code-server "${_codes_args[@]}" "$CODES_WORKING_DIR"
-  # Now bring it to the foreground.
-  fg %1
+  _apache_pid=$!
+  _pids+=("$_apache_pid")
+  # Start the helper process. The script runs until it exits, as before, so Apache can be
+  # stopped and started again while the code editor is open.
+  sudo -u "${SUDO_USER:-$USER}" -E -- code-server "${_codes_args[@]}" "$CODES_WORKING_DIR" &
+  _pids+=("$!")
+  wait "$!"
+  # Then wait for Apache.
+  wait "$_apache_pid"
 else
   # Start the primary process.
-  apache2-foreground
+  apache2-foreground &
+  _pids+=("$!")
+  wait "$!"
 fi
