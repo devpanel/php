@@ -9,6 +9,11 @@ cp /templates/apache2.conf /etc/apache2/apache2.conf
 cp /templates/000-default.conf /etc/apache2/sites-enabled/000-default.conf
 cp /templates/php.ini "${PHP_EXT_DIR}/zz-www.ini"
 
+# Fit PHP's memory limit and Apache's workers to the container's memory limit where they're "auto".
+# shellcheck source=/dev/null
+. /scripts/fit-memory.sh
+fit_memory_defaults
+
 # Substitute in php.ini values.
 if [ -n "${PHP_CLEAR_ENV:-}" ]; then
   _v=$(_escape_sed "${PHP_CLEAR_ENV}"); sed -i "s|{{PHP_CLEAR_ENV}}|${_v}|" "${PHP_EXT_DIR}/zz-www.ini"
@@ -34,6 +39,15 @@ fi
 
 # Xdebug mode. Always substituted, so an empty value can't leave the placeholder in place.
 _v=$(_escape_sed "${PHP_XDEBUG_MODE:-off}"); sed -i "s|{{PHP_XDEBUG_MODE}}|${_v}|" "${PHP_EXT_DIR}/zz-www.ini"
+
+# Apache's prefork settings, with the numbers written in, so apache2ctl run later in a terminal
+# doesn't depend on the container's environment (where APACHE_MAX_WORKERS may be "auto").
+cp /templates/mpm_prefork.conf /etc/apache2/mods-available/mpm_prefork.conf
+for _name in APACHE_START_SERVERS APACHE_MIN_SPARE APACHE_MAX_SPARE APACHE_MAX_WORKERS APACHE_MAX_CONN_PER_CHILD; do
+  if [ -n "${!_name:-}" ]; then
+    _v=$(_escape_sed "${!_name}"); sed -i "s|\${${_name}}|${_v}|" /etc/apache2/mods-available/mpm_prefork.conf
+  fi
+done
 
 # Add custom php.ini if it exists.
 [ -f "$PHP_CUSTOM_INI" ] && cp "$PHP_CUSTOM_INI" "${PHP_EXT_DIR}/zzz-www-custom.ini"

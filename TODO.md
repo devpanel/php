@@ -2,6 +2,30 @@
 
 Use this file to track work that needs to be done. Lint scripts automatically append baseline-cleanup entries here when all violations for a linter reach zero.
 
+# Task: Fit PHP's memory limit and Apache's workers to the container
+
+Requested by Darren Oh. With a 4096M memory limit and 12 Apache workers whatever the container's size, a few heavy
+requests on a small app get the container killed instead of an error from PHP.
+
+## Steps
+- [x] Add `base/scripts/fit-memory.sh`, which reads the container's memory limit (cgroup v2 or v1) and works out PHP's
+  memory limit and Apache's workers when they're `auto`. With no limit, keep today's 4096M and 12.
+- [x] Make `auto` the default for `PHP_MEMORY_LIMIT` and `APACHE_MAX_WORKERS` in `base/Dockerfile`. A value that's set
+  explicitly is kept.
+- [x] Write the Apache prefork settings into `mpm_prefork.conf` at start, so `apache2ctl` in a terminal doesn't read `auto`.
+- [x] Keep `StartServers`, `MinSpareServers` and `MaxSpareServers` within the number of workers.
+- [x] Add functional checks to `tests/run-dockerfile.sh` (no limit, a 1 GiB limit, an explicit value).
+- [x] Document the variables in `README.md` and `AGENTS.md`.
+- [x] Shellcheck reports nothing; the script's arithmetic checked against fake cgroup files.
+- [ ] CI builds and run tests pass.
+- [ ] Start an app with a memory limit and confirm `php -i` and Apache's settings.
+
+## Definition of Done
+- In a container with a memory limit, PHP's memory limit and Apache's workers fit inside it, with room for code-server
+  when it runs.
+- Without a limit, or with the variables set, nothing changes from today.
+- Lint matches the baseline and CI passes.
+
 # Task: Turn Xdebug off by default
 
 Requested by Darren Oh.

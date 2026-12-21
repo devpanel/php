@@ -61,13 +61,14 @@ for the browser-based editor.
 |---|---|---|
 | `APP_ROOT` | `/var/www/html` | Application root directory |
 | `WEB_ROOT` | `$APP_ROOT` | Document root for Apache |
-| `PHP_MEMORY_LIMIT` | `4096M` | PHP `memory_limit` |
+| `PHP_MEMORY_LIMIT` | `auto` | PHP `memory_limit`. `auto` fits it to the container's memory limit at start (below) |
 | `PHP_MAX_EXECUTION_TIME` | `600` | PHP `max_execution_time` |
 | `PHP_MAX_INPUT_TIME` | `600` | PHP `max_input_time` |
 | `PHP_MAX_INPUT_VARS` | `3000` | PHP `max_input_vars` |
 | `PHP_UPLOAD_MAX_FILESIZE` | `64M` | PHP `upload_max_filesize` |
 | `PHP_POST_MAX_SIZE` | `64M` | PHP `post_max_size` |
 | `PHP_CLEAR_ENV` | `false` | PHP-FPM `clear_env` |
+| `APACHE_MAX_WORKERS` | `auto` | Apache `MaxRequestWorkers`. `auto` fits it to the container's memory limit at start (below). `APACHE_START_SERVERS` (3), `APACHE_MIN_SPARE` (2), `APACHE_MAX_SPARE` (5) and `APACHE_MAX_CONN_PER_CHILD` (500) set the rest of Apache's prefork settings, and are kept within the number of workers |
 | `PHP_XDEBUG_MODE` | `off` | Xdebug `xdebug.mode` (for example `debug`). Xdebug is installed in PHP 8.3 and later |
 | `SERVER_NAME` | `default` | Apache `ServerName` |
 | `GIT_BRANCH` | `master` | Default Git branch |
@@ -108,6 +109,35 @@ Cline also asks "Do you trust the files in this folder?" in place of its chat un
 question protects nothing here, because anyone who can open the editor already has a terminal as the app user. Unless
 `CODES_CLINE_SETUP=no` or `CODES_RESTRICTED_MODE=yes`, the editor's folder (`CODES_WORKING_DIR`, as given and with links
 followed) is added to that list at start; other folders on it are kept. Checked with Cline 4.1.30.
+
+### Memory
+
+With `PHP_MEMORY_LIMIT` and `APACHE_MAX_WORKERS` at `auto`, the start script reads the container's memory limit
+and fits both to it, so that one heavy request doesn't get the container killed. It sets aside 64 MiB for Apache,
+plus 384 MiB when code-server runs. PHP's memory limit is half of what's left (128M to 4096M). Apache gets one worker
+for that request plus one for every 128 MiB of the other half (2 to 12). Without a memory limit, they're 4096M and
+12, as before. For example, with a 1 GiB limit and code-server off, PHP's memory limit is 480M and Apache has 4
+workers; with a 2 GiB limit and code-server on, 800M and 7.
+
+A value that's set is used as it is, and the other is worked out to fit with it: a memory limit that's set counts as
+the one heavy request, and a number of workers that's set leaves room for them. A `memory_limit` in the custom
+php.ini (`PHP_CUSTOM_INI`) wins over `PHP_MEMORY_LIMIT`, because PHP reads that file last, so the workers are worked
+out from it when it sets one.
+
+`auto` protects against one heavy request at a time, not several. Several heavy requests at once can still use more
+memory than the container has, and the container is then restarted. That's a fair trade for development copies, where
+a low memory limit would break imports and updates more often than several heavy requests would arrive together.
+
+**Production apps should set their own values.** Measure the app's memory when it's busy, then set both variables so
+that they fit the container's memory limit:
+
+- **To survive any mix of requests:** the number of workers times PHP's memory limit, plus 64 MiB (and 384 MiB if
+  code-server runs), must fit in the container's memory limit. For example, 2 GiB with code-server off:
+  `PHP_MEMORY_LIMIT=256M` and `APACHE_MAX_WORKERS=7`.
+- **If that leaves too few workers:** set PHP's memory limit to what the app's heaviest page really needs, and the
+  workers so that one request at that limit, plus the others at what a busy worker really uses, fits. That's the
+  rule `auto` follows, with measurements in place of its estimates.
+- Leave code-server off in production (`CODES_ENABLE=no`), so its memory goes to PHP.
 
 ---
 

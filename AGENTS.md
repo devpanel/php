@@ -140,7 +140,8 @@ Baseline JSON files in `tests/baselines/` track pre-existing lint violations per
 | Variable | Default | Purpose |
 |---|---|---|
 | `APP_ROOT` | `/var/www/html` | Application root and web root |
-| `PHP_MEMORY_LIMIT` | `4096M` | PHP memory limit |
+| `PHP_MEMORY_LIMIT` | `auto` | PHP memory limit; `auto` fits it to the container's memory limit (`base/scripts/fit-memory.sh`) |
+| `APACHE_MAX_WORKERS` | `auto` | Apache `MaxRequestWorkers`; `auto` fits it to the container's memory limit |
 | `PHP_MAX_EXECUTION_TIME` | `600` | PHP max execution time |
 | `PHP_UPLOAD_MAX_FILESIZE` | `64M` | Upload file size limit |
 | `PHP_XDEBUG_MODE` | `off` | Xdebug mode (`debug` turns step debugging on); Xdebug is in PHP 8.3+ |
