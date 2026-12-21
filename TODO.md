@@ -11,8 +11,9 @@ Requested by Darren Oh. In the advance image, `supervisorctl restart apache2` st
 - [x] Run Apache and code-server in the background, wait for them, and pass TERM or INT on to both, so stopping the script stops them.
 - [x] Remove `PHP_CLEAR_ENV` from `base/Dockerfile`, `base/scripts/apache-start.sh`, `base/templates/php.ini` and `README.md`.
 - [x] Check with `devpanel/php:8.3-advance` and the changed files mounted: `supervisorctl restart apache2` starts Apache again with values from `/etc/apache2/envvars`, the app's own variables kept, code-server back, nothing left over; run as the base image does, `apachectl graceful`, `graceful-stop` and a new `apachectl start` work, the container survives code-server exiting, and `CODES_ENABLE=no` serves the site.
+- [x] Also stop an Apache started again by hand (`apachectl start`), which isn't the script's child, through its PID file, and wait for it, so Supervisor's restart doesn't leave it holding the port (Copilot review). Checked: after a hand restart, `supervisorctl restart apache2` gives Apache the new values and leaves nothing behind; a plain restart, `apachectl graceful`, and a hand stop and start still work.
 - [x] Shell lint matches the baseline.
-- [ ] CI build and run tests pass.
+- [x] CI build and run tests passed for the first version; [ ] again after the review fix.
 
 ## Definition of Done
 - In the advance image, `sudo supervisorctl restart apache2` restarts Apache and code-server with a new environment and leaves no old processes.
